@@ -9,10 +9,12 @@
   'use strict';
 
   const Engine = window.YTShuffleEngine;
+  const I18n = window.YTShuffleI18n;
   if (!Engine) {
     console.error('[YT-AntiRepeat] Engine failed to load.');
     return;
   }
+  const tr = (key, params) => (I18n ? I18n.t(config.language, key, params) : key);
 
   const STORAGE_KEYS = {
     CONFIG: 'yt_ar_config',
@@ -115,16 +117,18 @@
         zIndex: '2147483647',
         maxWidth: '360px',
         padding: '12px 16px',
-        borderRadius: '12px',
-        background: 'rgba(17, 24, 39, 0.94)',
-        color: '#f9fafb',
-        fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+        borderRadius: '14px',
+        background: 'rgba(15, 20, 34, 0.78)',
+        color: '#f8fafc',
+        fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif',
         fontSize: '13px',
         lineHeight: '1.45',
-        boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 14px 36px rgba(0, 0, 0, 0.5)',
+        border: '1px solid rgba(255, 255, 255, 0.16)',
         borderLeft: '4px solid #10b981',
-        backdropFilter: 'blur(8px)',
-        transition: 'opacity 0.25s ease, transform 0.25s ease',
+        backdropFilter: 'blur(20px) saturate(165%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(165%)',
+        transition: 'opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1), transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
         opacity: '0',
         transform: 'translateY(8px)',
         pointerEvents: 'auto',
@@ -275,7 +279,7 @@
 
     if (Engine.isInfiniteMixPlaylist(playlistId)) {
       if (manual) {
-        showToast('此為無限自動合輯 (Mix)', 'YouTube Mix 沒有固定長度，無需預載完整清單', 'warn');
+        showToast(tr('toastInfiniteMixTitle'), tr('toastInfiniteMixDetail'), 'warn');
       }
       return { ok: false, reason: 'infinite_mix' };
     }
@@ -287,7 +291,7 @@
     const container = getPlaylistScrollContainer();
     if (!container) {
       if (manual) {
-        showToast('找不到播放清單面板', '請確認播放清單側欄已展開後再試一次', 'warn');
+        showToast(tr('toastNoPanelTitle'), tr('toastNoPanelDetail'), 'warn');
       }
       return { ok: false, reason: 'no_container' };
     }
@@ -310,10 +314,10 @@
     };
 
     showToast(
-      '正在完整載入大型播放清單…',
+      tr('toastLoadingPlaylistTitle'),
       expected
-        ? `目前 ${tracks.length} / ${expected} 首，自動捲動抓取剩餘曲目`
-        : `目前已載入 ${tracks.length} 首，正在抓取更多曲目`,
+        ? tr('toastLoadingPlaylistKnown', { loaded: tracks.length, expected })
+        : tr('toastLoadingPlaylistUnknown', { loaded: tracks.length }),
       'info'
     );
 
@@ -363,8 +367,8 @@
       }
       await saveActiveDeck();
       showToast(
-        '大型播放清單載入完成！',
-        `已收錄共 ${deck.allTracks.size} 首歌曲並完成無重複真洗牌`,
+        tr('toastLoadedPlaylistTitle'),
+        tr('toastLoadedPlaylistDetail', { total: deck.allTracks.size }),
         'info'
       );
       return {
@@ -521,9 +525,10 @@
 
   // ---------- Core Resolution Actions ----------
 
-  async function jumpToNextFreshTrack(reasonLabel = '自動防重複切換') {
+  async function jumpToNextFreshTrack(reasonLabel = null) {
+    const label = reasonLabel || tr('toastShuffleContinue');
     if (!canAutoSkipNow()) {
-      showToast('防循環保護已暫緩', '15 秒內已連續切換 3 次，暫停自動跳轉以避免異常', 'warn');
+      showToast(tr('toastRateLimitedTitle'), tr('toastRateLimitedDetail'), 'warn');
       return { ok: false, reason: 'rate_limited' };
     }
 
@@ -535,8 +540,12 @@
         if (next && next.videoId) {
           await saveActiveDeck();
           showToast(
-            reasonLabel,
-            `真亂數下一首：${next.title}（第 ${next.round} 輪，剩餘 ${deck.queue.length} 首）`,
+            label,
+            tr('toastTrueShuffleNext', {
+              title: next.title,
+              round: next.round,
+              remaining: deck.queue.length,
+            }),
             'info'
           );
           navigateToVideo(next.videoId, currentPlaylistId);
@@ -554,8 +563,11 @@
       });
       if (pick.candidate && pick.candidate.videoId) {
         showToast(
-          reasonLabel,
-          `已避開 ${pick.filteredOutCount} 首近期重播，切換至：${pick.candidate.title}`,
+          label,
+          tr('toastAutoplayReroute', {
+            filtered: pick.filteredOutCount,
+            title: pick.candidate.title,
+          }),
           'info'
         );
         navigateToVideo(pick.candidate.videoId, null);
@@ -580,7 +592,7 @@
       // Clear accidental <video loop> during playback
       if (config.clearAccidentalLoop && video.loop) {
         video.loop = false;
-        showToast('已解除單曲循環', '偵測到播放器 loop 屬性開啟，已自動關閉', 'warn');
+        showToast(tr('toastLoopClearedTitle'), tr('toastLoopClearedDetail'), 'warn');
       }
 
       const remaining = video.duration - video.currentTime;
@@ -593,7 +605,7 @@
 
         if (shouldTakeOverPlaylist) {
           preEndTriggeredForId = currentVideoId;
-          jumpToNextFreshTrack('真亂數洗牌接續播放');
+          jumpToNextFreshTrack(tr('toastShuffleContinue'));
         } else if (shouldTakeOverAutoplay) {
           // Check if YouTube's default next candidate is in cooldown; if so, proactively reroute
           const candidates = scrapeAutoplayCandidates();
@@ -602,7 +614,7 @@
             const cd = Engine.checkCooldown(topNext.videoId, history, config);
             if (cd.inCooldown || topNext.videoId === currentVideoId) {
               preEndTriggeredForId = currentVideoId;
-              jumpToNextFreshTrack('攔截自動播放重播');
+              jumpToNextFreshTrack(tr('toastInterceptAutoplay'));
             }
           }
         }
@@ -614,7 +626,7 @@
       if (preEndTriggeredForId === currentVideoId) return;
       if (currentPlaylistId && config.trueShuffleEnabled && activeDeck && activeDeck.allTracks.size > 1) {
         preEndTriggeredForId = currentVideoId;
-        jumpToNextFreshTrack('真亂數洗牌接續播放');
+        jumpToNextFreshTrack(tr('toastShuffleContinue'));
       }
     });
   }
@@ -670,13 +682,13 @@
     }
 
     if (detection.isRepeatAnomaly && detection.shouldIntervene && !isManualClick) {
-      const res = await jumpToNextFreshTrack('偵測到重複播放，已自動解決');
+      const res = await jumpToNextFreshTrack(tr('toastRepeatFixed'));
       if (res.ok) {
         actionTaken = res.mode === 'true_shuffle' ? 'skipped_to_unplayed' : 'rerouted_autoplay';
       }
     } else if (detection.isRepeatAnomaly && config.detectOnly) {
       const top = detection.anomalies[0];
-      showToast('偵測到重複播放異常（僅偵測模式）', top ? top.reason : title, 'warn');
+      showToast(tr('toastRepeatDetectOnly'), top ? top.reason : title, 'warn');
     }
 
     // Record anomalies
@@ -767,7 +779,7 @@
     }
 
     if (message.type === 'SKIP_TO_FRESH') {
-      jumpToNextFreshTrack('手動觸發：跳至未播歌曲').then((res) => sendResponse(res));
+      jumpToNextFreshTrack(tr('toastManualSkip')).then((res) => sendResponse(res));
       return true;
     }
 
@@ -783,7 +795,7 @@
       }
       deck.reshuffleAll(currentVideoId);
       saveActiveDeck().then(() => {
-        showToast('真亂數重新洗牌完成', `已重新洗牌 ${deck.allTracks.size} 首歌曲`, 'info');
+        showToast(tr('toastReshuffledTitle'), tr('toastReshuffledDetail', { total: deck.allTracks.size }), 'info');
         sendResponse({ ok: true, deckStats: deck.getStats() });
       });
       return true;

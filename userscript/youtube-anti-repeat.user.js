@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube 防重複與真亂數播放 (Anti-Repeat & True Shuffle)
 // @namespace    https://github.com/MasonKLiu/youtube-shuffle-fix
-// @version      1.0.0
+// @version      1.1.0
 // @description  偵測 YouTube / YouTube Music 自動播放與亂數播放的反覆鬼打牆問題，支援大型清單（>100 首）自動捲動載入、無重複 Fisher-Yates 真洗牌與自動播放防重複導向。
 // @author       Liu Meng Tse
 // @homepageURL  https://github.com/MasonKLiu/youtube-shuffle-fix
@@ -136,6 +136,7 @@
 
   const DEFAULT_CONFIG = Object.freeze({
     enabled: true,
+    language: 'zh-TW', // 'zh-TW' | 'en'
     detectOnly: false, // true = only detect & log, false = detect + auto-fix
     trueShuffleEnabled: true,
     autoLoadLargePlaylist: true,
@@ -795,6 +796,314 @@
 });
 
 
+  // ---------- Bundled Bilingual i18n (extension/core/i18n.js) ----------
+/**
+ * Bilingual i18n Module (Traditional Chinese 'zh-TW' & English 'en')
+ * Pure JS UMD module shared by Extension Popup, Content Script, Userscript, and Tests.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.YTShuffleI18n = factory();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const MESSAGES = {
+    'zh-TW': {
+      appTitle: 'YT 防重複 & 真洗牌',
+      appTitleUserscript: 'YT 防重複 & 真洗牌 (Userscript)',
+      loadingStatus: '載入狀態中…',
+      openYtTab: '請開啟 YouTube 或 YouTube Music 分頁',
+      waitingVideo: '等待頁面播放影片…',
+      nowPlaying: '播放中：{title}',
+      monitoringTab: 'YouTube 分頁監控中',
+      reloadTabHint: '請重新整理 YouTube 分頁以啟用監控',
+      cannotConnectTab: '無法連線到 YouTube 分頁，請重整頁面',
+
+      statTotalPlays: '總播放',
+      statRepeatRate: '重複率',
+      statAnomalies: '偵測異常',
+      statAutoFixed: '自動修正',
+
+      deckTitle: '真亂數播放清單',
+      deckRound: '第 {round} 輪',
+      deckPlayed: '已播 {played} / {total} 首',
+      deckRemaining: '剩餘 {remaining} 首未播',
+      deckNextItem: '接下來 #{idx}：{title}',
+      deckLoadingProgress: '⏳ 正在自動捲動載入清單：{loaded} / {expected} 首…',
+      deckLoadingUnknown: '⏳ 正在自動捲動載入清單：已抓取 {loaded} 首…',
+      deckPartialNotice: '目前僅載入 {loaded} / {expected} 首，可點下方按鈕載入完整清單',
+
+      btnSkipFresh: '跳到下一首未播',
+      btnReshuffle: '重新真洗牌',
+      btnLoadFull: '完整載入大型清單並真洗牌',
+      btnLoadFullPartial: '載入完整清單 ({loaded}/{expected})',
+      btnLoading: '清單載入中…',
+      btnScrollingLoad: '正在捲動載入完整清單…',
+      btnForceSkip: '強制換一首未播',
+      btnExportReport: '匯出診斷報告',
+      btnOpenRelease: '前往 GitHub 下載更新',
+      btnCheckUpdate: '檢查更新',
+      btnChecking: '檢查中…',
+      btnClearData: '清除所有歷史與偵測紀錄',
+
+      liveControlTitle: '即時控制',
+      healthHealthy: '播放健康正常',
+      healthMinor: '有零星重複',
+      healthLooping: '偵測到高頻循環',
+
+      updateAvailableTitle: '發現新版本',
+      updateBannerDesc: '目前版本 v{current}，GitHub 已發布 {latest}，點擊下載最新套件。',
+      versionCurrent: '目前版本：v{current}',
+      versionUpToDate: '目前已是最新版本 (v{current})',
+      versionHasUpdate: '目前 v{current} → 最新 {latest}（可更新）',
+      versionChecking: '正在連線 GitHub 檢查版本（目前 v{current}）…',
+      versionNoRelease: '目前版本 v{current}（GitHub 尚無正式 Release）',
+      versionCheckHttpErr: '檢查失敗 (HTTP {status})',
+      versionCheckOffline: '目前 v{current}（無法連線至 GitHub）',
+
+      tabAnomalies: '偵測紀錄',
+      tabHistory: '播放歷史',
+      tabSettings: '設定',
+
+      emptyAnomalies: '尚未偵測到重複或鬼打牆異常。',
+      emptyHistory: '尚無播放紀錄。',
+      topRepeatedTitle: '最常重複播放的歌曲',
+      timesUnit: '({count} 次) {title}',
+      modePlaylist: '清單模式',
+      modeAutoplay: '自動播放',
+
+      setDetectOnlyTitle: '僅偵測模式（不自動跳轉）',
+      setDetectOnlyDesc: '只記錄重複問題與提醒，不主動切歌',
+      setTrueShuffleTitle: '播放清單真亂數洗牌',
+      setTrueShuffleDesc: '使用 Fisher-Yates 洗牌，整輪播完前絕不重複',
+      setAutoLoadTitle: '自動載入大型清單（>100 首）',
+      setAutoLoadDesc: '自動捲動抓取完整播放清單再洗牌（略過無限 Mix）',
+      setAutoplayGuardTitle: '自動播放防重複導向',
+      setAutoplayGuardDesc: '自動避開近期播過的歌曲，改播新鮮推薦',
+      setClearLoopTitle: '自動解除單曲循環 (loop)',
+      setClearLoopDesc: '偵測到影片 loop 屬性開啟時自動關閉',
+      setShowToastTitle: '顯示畫面左下角提示',
+      setShowToastDesc: '攔截重複或切歌時顯示短暫通知',
+      setCooldownTracksTitle: '防重複冷卻首數',
+      setCooldownTracksDesc: '最近 N 首內不重複播放',
+      setCooldownMinutesTitle: '防重複冷卻時間（分鐘）',
+      setCooldownMinutesDesc: '設為 0 表示僅依首數判斷',
+      setVersionTitle: '版本與更新檢查',
+      masterSwitchTooltip: '總開關',
+
+      type_immediate_repeat: '連續重播',
+      type_ping_pong_loop: '雙曲來回循環',
+      type_short_cycle_loop: '小範圍鬼打牆',
+      type_shuffle_stagnation: '亂數洗牌停滯',
+      type_cooldown_repeat: '冷卻期內重播',
+      type_video_loop_flag: '單曲循環鎖定',
+
+      action_skipped_to_unplayed: '已改播未播清單曲',
+      action_rerouted_autoplay: '已導向新鮮推薦',
+      action_cleared_loop: '已解除單曲循環',
+      action_detected_only: '僅偵測紀錄',
+
+      // Content script toasts
+      toastRateLimitedTitle: '防循環保護已暫緩',
+      toastRateLimitedDetail: '15 秒內已連續切換 3 次，暫停自動跳轉以避免異常',
+      toastTrueShuffleNext: '真亂數下一首：{title}（第 {round} 輪，剩餘 {remaining} 首）',
+      toastAutoplayReroute: '已避開 {filtered} 首近期重播，切換至：{title}',
+      toastLoopClearedTitle: '已解除單曲循環',
+      toastLoopClearedDetail: '偵測到播放器 loop 屬性開啟，已自動關閉',
+      toastShuffleContinue: '真亂數洗牌接續播放',
+      toastInterceptAutoplay: '攔截自動播放重播',
+      toastRepeatFixed: '偵測到重複播放，已自動解決',
+      toastRepeatDetectOnly: '偵測到重複播放異常（僅偵測模式）',
+      toastManualSkip: '手動觸發：跳至未播歌曲',
+      toastReshuffledTitle: '真亂數重新洗牌完成',
+      toastReshuffledDetail: '已重新洗牌 {total} 首歌曲',
+      toastInfiniteMixTitle: '此為無限自動合輯 (Mix)',
+      toastInfiniteMixDetail: 'YouTube Mix 沒有固定長度，無需預載完整清單',
+      toastNoPanelTitle: '找不到播放清單面板',
+      toastNoPanelDetail: '請確認播放清單側欄已展開後再試一次',
+      toastLoadingPlaylistTitle: '正在完整載入大型播放清單…',
+      toastLoadingPlaylistKnown: '目前 {loaded} / {expected} 首，自動捲動抓取剩餘曲目',
+      toastLoadingPlaylistUnknown: '目前已載入 {loaded} 首，正在抓取更多曲目',
+      toastLoadedPlaylistTitle: '大型播放清單載入完成！',
+      toastLoadedPlaylistDetail: '已收錄共 {total} 首歌曲並完成無重複真洗牌',
+
+      // Userscript panel
+      usStatsLine: '總播放 {plays} ｜ 重複率 {rate}% ｜ 異常 {anomalies} ｜ 已修正 {fixed}',
+      usDeckLine: '真洗牌清單：已播 {played} / {total} 首（第 {round} 輪，剩餘 {remaining} 首）',
+      usStateEnabled: '狀態：已啟用（點擊停用）',
+      usStateDisabled: '狀態：已停用（點擊啟用）',
+      usModeDetectOnly: '模式：僅偵測（點擊改為自動修正）',
+      usModeAutoFix: '模式：自動偵測並修正（點擊改僅偵測）',
+      usCheckUpdate: '檢查 GitHub 新版本 (目前 v{version})',
+      usConfirmUpdate: '發現新版本 {latest}（目前 v{current}），是否開啟下載更新？',
+      usAlreadyLatest: '目前已是最新版本 (v{current})！',
+      usCheckFailed: '檢查版本失敗 (HTTP {status})',
+      usOffline: '無法連線至 GitHub 檢查版本：{error}',
+    },
+    en: {
+      appTitle: 'YT Anti-Repeat & Shuffle',
+      appTitleUserscript: 'YT Anti-Repeat & Shuffle (Userscript)',
+      loadingStatus: 'Loading status…',
+      openYtTab: 'Open a YouTube or YouTube Music tab',
+      waitingVideo: 'Waiting for video playback…',
+      nowPlaying: 'Playing: {title}',
+      monitoringTab: 'Monitoring YouTube tab',
+      reloadTabHint: 'Refresh your YouTube tab to activate monitoring',
+      cannotConnectTab: 'Cannot reach YouTube tab—please refresh the page',
+
+      statTotalPlays: 'Plays',
+      statRepeatRate: 'Repeat',
+      statAnomalies: 'Loops',
+      statAutoFixed: 'Fixed',
+
+      deckTitle: 'True Shuffle Playlist',
+      deckRound: 'Round {round}',
+      deckPlayed: 'Played {played} / {total}',
+      deckRemaining: '{remaining} unplayed',
+      deckNextItem: 'Up next #{idx}: {title}',
+      deckLoadingProgress: '⏳ Auto-scrolling playlist: {loaded} / {expected}…',
+      deckLoadingUnknown: '⏳ Auto-scrolling playlist: {loaded} loaded…',
+      deckPartialNotice: 'Loaded {loaded} / {expected} tracks — click below to load all',
+
+      btnSkipFresh: 'Next Unplayed',
+      btnReshuffle: 'Reshuffle Deck',
+      btnLoadFull: 'Load Full Playlist & Shuffle',
+      btnLoadFullPartial: 'Load Full Playlist ({loaded}/{expected})',
+      btnLoading: 'Loading playlist…',
+      btnScrollingLoad: 'Scrolling to load full playlist…',
+      btnForceSkip: 'Skip to Fresh Track',
+      btnExportReport: 'Export Report',
+      btnOpenRelease: 'Download Update on GitHub',
+      btnCheckUpdate: 'Check Update',
+      btnChecking: 'Checking…',
+      btnClearData: 'Clear All History & Logs',
+
+      liveControlTitle: 'Quick Actions',
+      healthHealthy: 'Playback Healthy',
+      healthMinor: 'Minor Repeats',
+      healthLooping: 'Looping Detected',
+
+      updateAvailableTitle: 'Update Available',
+      updateBannerDesc: 'Current v{current} → GitHub {latest} is out. Click to download.',
+      versionCurrent: 'Current version: v{current}',
+      versionUpToDate: 'Up to date (v{current})',
+      versionHasUpdate: 'Current v{current} → Latest {latest} (Update)',
+      versionChecking: 'Checking GitHub releases (v{current})…',
+      versionNoRelease: 'Current v{current} (No GitHub Release yet)',
+      versionCheckHttpErr: 'Check failed (HTTP {status})',
+      versionCheckOffline: 'Current v{current} (Offline)',
+
+      tabAnomalies: 'Anomalies',
+      tabHistory: 'History',
+      tabSettings: 'Settings',
+
+      emptyAnomalies: 'No repeat or loop anomalies detected yet.',
+      emptyHistory: 'No playback history yet.',
+      topRepeatedTitle: 'Most Repeated Tracks',
+      timesUnit: '({count}x) {title}',
+      modePlaylist: 'Playlist',
+      modeAutoplay: 'Autoplay',
+
+      setDetectOnlyTitle: 'Detect-Only Mode',
+      setDetectOnlyDesc: 'Log anomalies and notify without auto-skipping',
+      setTrueShuffleTitle: 'Playlist True Shuffle',
+      setTrueShuffleDesc: 'Fisher-Yates shuffle with zero repeats per full round',
+      setAutoLoadTitle: 'Auto-Load Large Playlists (>100)',
+      setAutoLoadDesc: 'Scroll to collect all tracks before shuffling (skips Mixes)',
+      setAutoplayGuardTitle: 'Autoplay Anti-Repeat Guard',
+      setAutoplayGuardDesc: 'Filter recently played tracks out of Up Next',
+      setClearLoopTitle: 'Auto-Clear Video Loop',
+      setClearLoopDesc: 'Disable unexpected <video loop> flags automatically',
+      setShowToastTitle: 'Show On-Page Toast Alerts',
+      setShowToastDesc: 'Display brief bottom-left notifications on fixes',
+      setCooldownTracksTitle: 'Cooldown Tracks',
+      setCooldownTracksDesc: 'Avoid repeating tracks played within last N songs',
+      setCooldownMinutesTitle: 'Cooldown Minutes',
+      setCooldownMinutesDesc: 'Set to 0 to use track count only',
+      setVersionTitle: 'Version & Updates',
+      masterSwitchTooltip: 'Master Switch',
+
+      type_immediate_repeat: 'Immediate Repeat',
+      type_ping_pong_loop: 'Ping-Pong Loop',
+      type_short_cycle_loop: 'Short-Cycle Loop',
+      type_shuffle_stagnation: 'Shuffle Stagnation',
+      type_cooldown_repeat: 'Cooldown Repeat',
+      type_video_loop_flag: 'Video Loop Flag',
+
+      action_skipped_to_unplayed: 'Switched to Unplayed',
+      action_rerouted_autoplay: 'Rerouted Autoplay',
+      action_cleared_loop: 'Cleared Loop Flag',
+      action_detected_only: 'Detected Only',
+
+      // Content script toasts
+      toastRateLimitedTitle: 'Anti-Thrash Guard Paused',
+      toastRateLimitedDetail: '3 auto-skips in 15s — pausing briefly to prevent loops',
+      toastTrueShuffleNext: 'True Shuffle next: {title} (Round {round}, {remaining} left)',
+      toastAutoplayReroute: 'Avoided {filtered} recent repeats → {title}',
+      toastLoopClearedTitle: 'Cleared Single-Track Loop',
+      toastLoopClearedDetail: 'Detected <video loop> flag active and disabled it',
+      toastShuffleContinue: 'True Shuffle Next Track',
+      toastInterceptAutoplay: 'Blocked Autoplay Repeat',
+      toastRepeatFixed: 'Repeat Detected & Auto-Fixed',
+      toastRepeatDetectOnly: 'Repeat Anomaly Detected (Detect-Only)',
+      toastManualSkip: 'Manual Skip to Fresh Track',
+      toastReshuffledTitle: 'True Shuffle Reshuffled',
+      toastReshuffledDetail: 'Reshuffled {total} tracks cleanly',
+      toastInfiniteMixTitle: 'Infinite YouTube Mix',
+      toastInfiniteMixDetail: 'YouTube Mix has no fixed end; full preload skipped',
+      toastNoPanelTitle: 'Playlist Panel Not Found',
+      toastNoPanelDetail: 'Expand the playlist sidebar and try again',
+      toastLoadingPlaylistTitle: 'Loading Large Playlist…',
+      toastLoadingPlaylistKnown: 'Loaded {loaded} / {expected} tracks — scrolling for more',
+      toastLoadingPlaylistUnknown: 'Loaded {loaded} tracks — scrolling for more',
+      toastLoadedPlaylistTitle: 'Large Playlist Loaded!',
+      toastLoadedPlaylistDetail: 'Collected {total} tracks and built True Shuffle deck',
+
+      // Userscript panel
+      usStatsLine: 'Plays {plays} | Repeat {rate}% | Loops {anomalies} | Fixed {fixed}',
+      usDeckLine: 'True Shuffle: {played} / {total} (Round {round}, {remaining} left)',
+      usStateEnabled: 'Status: Enabled (Click to Pause)',
+      usStateDisabled: 'Status: Paused (Click to Enable)',
+      usModeDetectOnly: 'Mode: Detect-Only (Click for Auto-Fix)',
+      usModeAutoFix: 'Mode: Auto-Fix Active (Click for Detect-Only)',
+      usCheckUpdate: 'Check GitHub Update (v{version})',
+      usConfirmUpdate: 'New version {latest} is available (current v{current}). Download update now?',
+      usAlreadyLatest: 'You are on the latest version (v{current})!',
+      usCheckFailed: 'Update check failed (HTTP {status})',
+      usOffline: 'Cannot reach GitHub: {error}',
+    },
+  };
+
+  function normalizeLang(lang) {
+    if (!lang || typeof lang !== 'string') return 'zh-TW';
+    return lang.toLowerCase().startsWith('en') ? 'en' : 'zh-TW';
+  }
+
+  function t(lang, key, params = null) {
+    const code = normalizeLang(lang);
+    const dict = MESSAGES[code] || MESSAGES['zh-TW'];
+    let str = Object.prototype.hasOwnProperty.call(dict, key)
+      ? dict[key]
+      : MESSAGES['zh-TW'][key] || key;
+    if (params && typeof params === 'object') {
+      for (const [k, v] of Object.entries(params)) {
+        str = str.replaceAll(`{${k}}`, String(v ?? ''));
+      }
+    }
+    return str;
+  }
+
+  return {
+    MESSAGES,
+    normalizeLang,
+    t,
+  };
+});
+
+
   // ---------- Bundled Content Controller (extension/content.js) ----------
 /**
  * Content Script for YouTube & YouTube Music
@@ -807,10 +1116,12 @@
   'use strict';
 
   const Engine = window.YTShuffleEngine;
+  const I18n = window.YTShuffleI18n;
   if (!Engine) {
     console.error('[YT-AntiRepeat] Engine failed to load.');
     return;
   }
+  const tr = (key, params) => (I18n ? I18n.t(config.language, key, params) : key);
 
   const STORAGE_KEYS = {
     CONFIG: 'yt_ar_config',
@@ -913,16 +1224,18 @@
         zIndex: '2147483647',
         maxWidth: '360px',
         padding: '12px 16px',
-        borderRadius: '12px',
-        background: 'rgba(17, 24, 39, 0.94)',
-        color: '#f9fafb',
-        fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+        borderRadius: '14px',
+        background: 'rgba(15, 20, 34, 0.78)',
+        color: '#f8fafc',
+        fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif',
         fontSize: '13px',
         lineHeight: '1.45',
-        boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 14px 36px rgba(0, 0, 0, 0.5)',
+        border: '1px solid rgba(255, 255, 255, 0.16)',
         borderLeft: '4px solid #10b981',
-        backdropFilter: 'blur(8px)',
-        transition: 'opacity 0.25s ease, transform 0.25s ease',
+        backdropFilter: 'blur(20px) saturate(165%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(165%)',
+        transition: 'opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1), transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
         opacity: '0',
         transform: 'translateY(8px)',
         pointerEvents: 'auto',
@@ -1073,7 +1386,7 @@
 
     if (Engine.isInfiniteMixPlaylist(playlistId)) {
       if (manual) {
-        showToast('此為無限自動合輯 (Mix)', 'YouTube Mix 沒有固定長度，無需預載完整清單', 'warn');
+        showToast(tr('toastInfiniteMixTitle'), tr('toastInfiniteMixDetail'), 'warn');
       }
       return { ok: false, reason: 'infinite_mix' };
     }
@@ -1085,7 +1398,7 @@
     const container = getPlaylistScrollContainer();
     if (!container) {
       if (manual) {
-        showToast('找不到播放清單面板', '請確認播放清單側欄已展開後再試一次', 'warn');
+        showToast(tr('toastNoPanelTitle'), tr('toastNoPanelDetail'), 'warn');
       }
       return { ok: false, reason: 'no_container' };
     }
@@ -1108,10 +1421,10 @@
     };
 
     showToast(
-      '正在完整載入大型播放清單…',
+      tr('toastLoadingPlaylistTitle'),
       expected
-        ? `目前 ${tracks.length} / ${expected} 首，自動捲動抓取剩餘曲目`
-        : `目前已載入 ${tracks.length} 首，正在抓取更多曲目`,
+        ? tr('toastLoadingPlaylistKnown', { loaded: tracks.length, expected })
+        : tr('toastLoadingPlaylistUnknown', { loaded: tracks.length }),
       'info'
     );
 
@@ -1161,8 +1474,8 @@
       }
       await saveActiveDeck();
       showToast(
-        '大型播放清單載入完成！',
-        `已收錄共 ${deck.allTracks.size} 首歌曲並完成無重複真洗牌`,
+        tr('toastLoadedPlaylistTitle'),
+        tr('toastLoadedPlaylistDetail', { total: deck.allTracks.size }),
         'info'
       );
       return {
@@ -1319,9 +1632,10 @@
 
   // ---------- Core Resolution Actions ----------
 
-  async function jumpToNextFreshTrack(reasonLabel = '自動防重複切換') {
+  async function jumpToNextFreshTrack(reasonLabel = null) {
+    const label = reasonLabel || tr('toastShuffleContinue');
     if (!canAutoSkipNow()) {
-      showToast('防循環保護已暫緩', '15 秒內已連續切換 3 次，暫停自動跳轉以避免異常', 'warn');
+      showToast(tr('toastRateLimitedTitle'), tr('toastRateLimitedDetail'), 'warn');
       return { ok: false, reason: 'rate_limited' };
     }
 
@@ -1333,8 +1647,12 @@
         if (next && next.videoId) {
           await saveActiveDeck();
           showToast(
-            reasonLabel,
-            `真亂數下一首：${next.title}（第 ${next.round} 輪，剩餘 ${deck.queue.length} 首）`,
+            label,
+            tr('toastTrueShuffleNext', {
+              title: next.title,
+              round: next.round,
+              remaining: deck.queue.length,
+            }),
             'info'
           );
           navigateToVideo(next.videoId, currentPlaylistId);
@@ -1352,8 +1670,11 @@
       });
       if (pick.candidate && pick.candidate.videoId) {
         showToast(
-          reasonLabel,
-          `已避開 ${pick.filteredOutCount} 首近期重播，切換至：${pick.candidate.title}`,
+          label,
+          tr('toastAutoplayReroute', {
+            filtered: pick.filteredOutCount,
+            title: pick.candidate.title,
+          }),
           'info'
         );
         navigateToVideo(pick.candidate.videoId, null);
@@ -1378,7 +1699,7 @@
       // Clear accidental <video loop> during playback
       if (config.clearAccidentalLoop && video.loop) {
         video.loop = false;
-        showToast('已解除單曲循環', '偵測到播放器 loop 屬性開啟，已自動關閉', 'warn');
+        showToast(tr('toastLoopClearedTitle'), tr('toastLoopClearedDetail'), 'warn');
       }
 
       const remaining = video.duration - video.currentTime;
@@ -1391,7 +1712,7 @@
 
         if (shouldTakeOverPlaylist) {
           preEndTriggeredForId = currentVideoId;
-          jumpToNextFreshTrack('真亂數洗牌接續播放');
+          jumpToNextFreshTrack(tr('toastShuffleContinue'));
         } else if (shouldTakeOverAutoplay) {
           // Check if YouTube's default next candidate is in cooldown; if so, proactively reroute
           const candidates = scrapeAutoplayCandidates();
@@ -1400,7 +1721,7 @@
             const cd = Engine.checkCooldown(topNext.videoId, history, config);
             if (cd.inCooldown || topNext.videoId === currentVideoId) {
               preEndTriggeredForId = currentVideoId;
-              jumpToNextFreshTrack('攔截自動播放重播');
+              jumpToNextFreshTrack(tr('toastInterceptAutoplay'));
             }
           }
         }
@@ -1412,7 +1733,7 @@
       if (preEndTriggeredForId === currentVideoId) return;
       if (currentPlaylistId && config.trueShuffleEnabled && activeDeck && activeDeck.allTracks.size > 1) {
         preEndTriggeredForId = currentVideoId;
-        jumpToNextFreshTrack('真亂數洗牌接續播放');
+        jumpToNextFreshTrack(tr('toastShuffleContinue'));
       }
     });
   }
@@ -1468,13 +1789,13 @@
     }
 
     if (detection.isRepeatAnomaly && detection.shouldIntervene && !isManualClick) {
-      const res = await jumpToNextFreshTrack('偵測到重複播放，已自動解決');
+      const res = await jumpToNextFreshTrack(tr('toastRepeatFixed'));
       if (res.ok) {
         actionTaken = res.mode === 'true_shuffle' ? 'skipped_to_unplayed' : 'rerouted_autoplay';
       }
     } else if (detection.isRepeatAnomaly && config.detectOnly) {
       const top = detection.anomalies[0];
-      showToast('偵測到重複播放異常（僅偵測模式）', top ? top.reason : title, 'warn');
+      showToast(tr('toastRepeatDetectOnly'), top ? top.reason : title, 'warn');
     }
 
     // Record anomalies
@@ -1565,7 +1886,7 @@
     }
 
     if (message.type === 'SKIP_TO_FRESH') {
-      jumpToNextFreshTrack('手動觸發：跳至未播歌曲').then((res) => sendResponse(res));
+      jumpToNextFreshTrack(tr('toastManualSkip')).then((res) => sendResponse(res));
       return true;
     }
 
@@ -1581,7 +1902,7 @@
       }
       deck.reshuffleAll(currentVideoId);
       saveActiveDeck().then(() => {
-        showToast('真亂數重新洗牌完成', `已重新洗牌 ${deck.allTracks.size} 首歌曲`, 'info');
+        showToast(tr('toastReshuffledTitle'), tr('toastReshuffledDetail', { total: deck.allTracks.size }), 'info');
         sendResponse({ ok: true, deckStats: deck.getStats() });
       });
       return true;
@@ -1624,8 +1945,9 @@
 })();
 
 
-  // ---------- Userscript Floating Control Panel & Menu Commands ----------
+  // ---------- Userscript Floating Liquid Glass Panel & Menu Commands ----------
   const Engine = window.YTShuffleEngine;
+  const I18n = window.YTShuffleI18n;
   const KEYS = {
     CONFIG: 'yt_ar_config',
     HISTORY: 'yt_ar_history',
@@ -1639,6 +1961,7 @@
     if (!panelEl) return;
     const data = await chrome.storage.local.get([KEYS.CONFIG, KEYS.HISTORY, KEYS.ANOMALIES]);
     const cfg = { ...Engine.DEFAULT_CONFIG, ...(data[KEYS.CONFIG] || {}) };
+    const tr = (k, p) => I18n.t(cfg.language, k, p);
     const hist = Array.isArray(data[KEYS.HISTORY]) ? data[KEYS.HISTORY] : [];
     const anom = Array.isArray(data[KEYS.ANOMALIES]) ? data[KEYS.ANOMALIES] : [];
     const report = Engine.buildDiagnosticReport(hist, anom);
@@ -1651,76 +1974,137 @@
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
+      gap: '8px',
       marginBottom: '10px',
     });
     const title = document.createElement('strong');
-    title.textContent = 'YT 防重複 & 真洗牌 (Userscript)';
-    title.style.fontSize = '13px';
+    title.textContent = tr('appTitleUserscript');
+    title.style.fontSize = '12.5px';
+
+    const rightControls = document.createElement('div');
+    Object.assign(rightControls.style, { display: 'flex', alignItems: 'center', gap: '6px' });
+
+    const langToggle = document.createElement('button');
+    langToggle.textContent = cfg.language === 'en' ? '繁中' : 'EN';
+    Object.assign(langToggle.style, {
+      padding: '2px 8px',
+      borderRadius: '999px',
+      border: '1px solid rgba(255,255,255,0.22)',
+      background: 'rgba(255,255,255,0.1)',
+      color: '#f8fafc',
+      fontSize: '10.5px',
+      fontWeight: '600',
+      cursor: 'pointer',
+    });
+    langToggle.onclick = async () => {
+      cfg.language = cfg.language === 'en' ? 'zh-TW' : 'en';
+      await chrome.storage.local.set({ [KEYS.CONFIG]: cfg });
+      renderPanel();
+    };
+
     const closeBtn = document.createElement('button');
     closeBtn.textContent = '✕';
     Object.assign(closeBtn.style, {
       background: 'transparent',
       border: 'none',
-      color: '#9ca3af',
+      color: '#94a3b8',
       cursor: 'pointer',
       fontSize: '14px',
     });
     closeBtn.onclick = () => {
       panelEl.style.display = 'none';
     };
+    rightControls.appendChild(langToggle);
+    rightControls.appendChild(closeBtn);
     head.appendChild(title);
-    head.appendChild(closeBtn);
+    head.appendChild(rightControls);
     panelEl.appendChild(head);
 
     const stats = document.createElement('div');
-    stats.style.fontSize = '12px';
-    stats.style.color = '#d1d5db';
-    stats.style.marginBottom = '10px';
-    stats.textContent =
-      '總播放 ' + report.totalPlays +
-      ' ｜ 重複率 ' + report.repeatRatePercent + '%' +
-      ' ｜ 異常 ' + report.totalAnomalies +
-      ' ｜ 已修正 ' + report.autoFixedCount;
+    Object.assign(stats.style, {
+      fontSize: '11.5px',
+      color: '#cbd5e1',
+      marginBottom: '10px',
+      padding: '7px 9px',
+      borderRadius: '9px',
+      background: 'rgba(255,255,255,0.05)',
+      border: '1px solid rgba(255,255,255,0.1)',
+    });
+    stats.textContent = tr('usStatsLine', {
+      plays: report.totalPlays,
+      rate: report.repeatRatePercent,
+      anomalies: report.totalAnomalies,
+      fixed: report.autoFixedCount,
+    });
     panelEl.appendChild(stats);
 
     if (live && live.deckStats && live.deckStats.total > 0) {
       const ds = live.deckStats;
       const deckInfo = document.createElement('div');
       Object.assign(deckInfo.style, {
-        fontSize: '12px',
-        padding: '8px',
-        borderRadius: '8px',
-        background: '#1f2430',
+        fontSize: '11.5px',
+        padding: '8px 9px',
+        borderRadius: '9px',
+        background: 'rgba(59,130,246,0.12)',
+        border: '1px solid rgba(147,197,253,0.28)',
         marginBottom: '10px',
-        color: '#93c5fd',
+        color: '#bfdbfe',
       });
-      deckInfo.textContent =
-        '真洗牌清單：已播 ' + ds.playedCount + ' / ' + ds.total + ' 首（第 ' + ds.round + ' 輪，剩餘 ' + ds.remaining + ' 首）';
+      deckInfo.textContent = tr('usDeckLine', {
+        played: ds.playedCount,
+        total: ds.total,
+        round: ds.round,
+        remaining: ds.remaining,
+      });
       panelEl.appendChild(deckInfo);
     }
 
-    const makeBtn = (label, bg, onClick) => {
+    const makeGlassBtn = (label, variant, onClick) => {
       const b = document.createElement('button');
       b.textContent = label;
+      const styles = {
+        primary: {
+          background: 'linear-gradient(180deg, rgba(59,130,246,0.72), rgba(37,99,235,0.52))',
+          border: '1px solid rgba(147,197,253,0.45)',
+        },
+        good: {
+          background: 'linear-gradient(180deg, rgba(16,185,129,0.72), rgba(5,150,105,0.52))',
+          border: '1px solid rgba(110,231,183,0.45)',
+        },
+        warn: {
+          background: 'linear-gradient(180deg, rgba(245,158,11,0.72), rgba(217,119,6,0.52))',
+          border: '1px solid rgba(253,230,138,0.42)',
+        },
+        secondary: {
+          background: 'linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.05))',
+          border: '1px solid rgba(255,255,255,0.18)',
+        },
+        danger: {
+          background: 'linear-gradient(180deg, rgba(239,68,68,0.35), rgba(185,28,28,0.22))',
+          border: '1px solid rgba(248,113,113,0.42)',
+        },
+      }[variant || 'secondary'];
+
       Object.assign(b.style, {
         width: '100%',
-        padding: '7px 10px',
+        padding: '7.5px 10px',
         marginBottom: '6px',
-        border: 'none',
-        borderRadius: '7px',
-        background: bg,
-        color: '#fff',
+        borderRadius: '9px',
+        color: '#f8fafc',
         fontSize: '12px',
         fontWeight: '600',
         cursor: 'pointer',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 12px rgba(0,0,0,0.25)',
+        backdropFilter: 'blur(12px)',
+        ...styles,
       });
       b.onclick = onClick;
       panelEl.appendChild(b);
     };
 
-    makeBtn(
-      cfg.enabled ? '狀態：已啟用（點擊停用）' : '狀態：已停用（點擊啟用）',
-      cfg.enabled ? '#059669' : '#4b5563',
+    makeGlassBtn(
+      cfg.enabled ? tr('usStateEnabled') : tr('usStateDisabled'),
+      cfg.enabled ? 'good' : 'secondary',
       async () => {
         cfg.enabled = !cfg.enabled;
         await chrome.storage.local.set({ [KEYS.CONFIG]: cfg });
@@ -1728,9 +2112,9 @@
       }
     );
 
-    makeBtn(
-      cfg.detectOnly ? '模式：僅偵測（點擊改為自動修正）' : '模式：自動偵測並修正（點擊改僅偵測）',
-      cfg.detectOnly ? '#d97706' : '#2563eb',
+    makeGlassBtn(
+      cfg.detectOnly ? tr('usModeDetectOnly') : tr('usModeAutoFix'),
+      cfg.detectOnly ? 'warn' : 'primary',
       async () => {
         cfg.detectOnly = !cfg.detectOnly;
         await chrome.storage.local.set({ [KEYS.CONFIG]: cfg });
@@ -1738,23 +2122,23 @@
       }
     );
 
-    makeBtn('立即跳到下一首未播', '#2563eb', async () => {
+    makeGlassBtn(tr('btnSkipFresh'), 'primary', async () => {
       await dispatchInternalMessage({ type: 'SKIP_TO_FRESH' });
       panelEl.style.display = 'none';
     });
 
     if (live && live.currentPlaylistId && !live.isInfiniteMix) {
-      makeBtn('完整載入大型清單（>100 首）並真洗牌', '#374151', async () => {
+      makeGlassBtn(tr('btnLoadFull'), 'secondary', async () => {
         await dispatchInternalMessage({ type: 'LOAD_FULL_PLAYLIST' });
         renderPanel();
       });
-      makeBtn('重新真洗牌當前清單', '#374151', async () => {
+      makeGlassBtn(tr('btnReshuffle'), 'secondary', async () => {
         await dispatchInternalMessage({ type: 'RESHUFFLE_DECK' });
         renderPanel();
       });
     }
 
-    makeBtn('匯出 JSON 診斷報告', '#374151', () => {
+    makeGlassBtn(tr('btnExportReport'), 'secondary', () => {
       const payload = {
         ...report,
         config: cfg,
@@ -1770,30 +2154,30 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
 
-    makeBtn('檢查 GitHub 新版本 (目前 v1.0.0)', '#1f2937', async () => {
+    makeGlassBtn(tr('usCheckUpdate', { version: '1.1.0' }), 'secondary', async () => {
       try {
         const resp = await fetch('https://api.github.com/repos/MasonKLiu/youtube-shuffle-fix/releases/latest', {
           headers: { Accept: 'application/vnd.github+json' },
         });
         if (!resp.ok) {
-          alert('檢查版本失敗 (HTTP ' + resp.status + ')');
+          alert(tr('usCheckFailed', { status: resp.status }));
           return;
         }
         const rel = await resp.json();
         const latest = rel.tag_name || '';
-        if (latest && Engine.compareVersions(latest, '1.0.0') > 0) {
-          if (confirm('發現新版本 ' + latest + '（目前 v1.0.0），是否開啟下載更新？')) {
+        if (latest && Engine.compareVersions(latest, '1.1.0') > 0) {
+          if (confirm(tr('usConfirmUpdate', { latest, current: '1.1.0' }))) {
             window.open('https://github.com/MasonKLiu/youtube-shuffle-fix/releases/latest/download/youtube-anti-repeat.user.js', '_blank');
           }
         } else {
-          alert('目前已是最新版本 (v1.0.0)！');
+          alert(tr('usAlreadyLatest', { current: '1.1.0' }));
         }
       } catch (err) {
-        alert('無法連線至 GitHub 檢查版本：' + err.message);
+        alert(tr('usOffline', { error: err.message }));
       }
     });
 
-    makeBtn('清除歷史與異常紀錄', '#7f1d1d', async () => {
+    makeGlassBtn(tr('btnClearData'), 'danger', async () => {
       await chrome.storage.local.set({
         [KEYS.HISTORY]: [],
         [KEYS.ANOMALIES]: [],
@@ -1810,16 +2194,18 @@
       Object.assign(panelEl.style, {
         position: 'fixed',
         right: '20px',
-        bottom: '64px',
+        bottom: '68px',
         zIndex: '2147483647',
-        width: '300px',
-        padding: '12px',
-        borderRadius: '12px',
-        background: 'rgba(15, 17, 23, 0.96)',
-        color: '#f9fafb',
-        border: '1px solid #374151',
-        boxShadow: '0 12px 32px rgba(0,0,0,0.55)',
-        fontFamily: 'system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif',
+        width: '312px',
+        padding: '13px',
+        borderRadius: '16px',
+        background: 'rgba(13, 18, 30, 0.8)',
+        color: '#f8fafc',
+        border: '1px solid rgba(255,255,255,0.18)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 18px 42px rgba(0,0,0,0.55)',
+        backdropFilter: 'blur(22px) saturate(165%)',
+        WebkitBackdropFilter: 'blur(22px) saturate(165%)',
+        fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif',
         display: 'none',
       });
       document.body.appendChild(panelEl);
@@ -1833,23 +2219,24 @@
     if (document.getElementById('yt-ar-us-fab')) return;
     const fab = document.createElement('button');
     fab.id = 'yt-ar-us-fab';
-    fab.title = 'YouTube 防重複與真亂數播放面板';
+    fab.title = 'YT Anti-Repeat & True Shuffle';
     fab.textContent = '🔀';
     Object.assign(fab.style, {
       position: 'fixed',
       right: '18px',
       bottom: '18px',
       zIndex: '2147483646',
-      width: '38px',
-      height: '38px',
+      width: '40px',
+      height: '40px',
       borderRadius: '50%',
-      border: '1px solid rgba(255,255,255,0.18)',
-      background: 'rgba(17, 24, 39, 0.85)',
+      border: '1px solid rgba(255,255,255,0.28)',
+      background: 'linear-gradient(145deg, rgba(255,255,255,0.18), rgba(15,23,42,0.75))',
       color: '#fff',
       fontSize: '16px',
       cursor: 'pointer',
-      boxShadow: '0 4px 14px rgba(0,0,0,0.4)',
-      backdropFilter: 'blur(6px)',
+      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.4), 0 8px 22px rgba(0,0,0,0.45)',
+      backdropFilter: 'blur(16px) saturate(165%)',
+      WebkitBackdropFilter: 'blur(16px) saturate(165%)',
     });
     fab.onclick = togglePanel;
     document.body.appendChild(fab);

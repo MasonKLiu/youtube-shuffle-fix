@@ -14,6 +14,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 
 const enginePath = path.join(ROOT, 'extension', 'core', 'engine.js');
+const i18nPath = path.join(ROOT, 'extension', 'core', 'i18n.js');
 const contentPath = path.join(ROOT, 'extension', 'content.js');
 const manifestPath = path.join(ROOT, 'extension', 'manifest.json');
 const outDir = path.join(ROOT, 'userscript');
@@ -21,6 +22,7 @@ const outPath = path.join(outDir, 'youtube-anti-repeat.user.js');
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const engineSrc = fs.readFileSync(enginePath, 'utf8');
+const i18nSrc = fs.readFileSync(i18nPath, 'utf8');
 const contentSrc = fs.readFileSync(contentPath, 'utf8');
 
 const header = `// ==UserScript==
@@ -150,11 +152,15 @@ const shimAndUi = `
   // ---------- Bundled Core Engine (extension/core/engine.js) ----------
 ${engineSrc}
 
+  // ---------- Bundled Bilingual i18n (extension/core/i18n.js) ----------
+${i18nSrc}
+
   // ---------- Bundled Content Controller (extension/content.js) ----------
 ${contentSrc}
 
-  // ---------- Userscript Floating Control Panel & Menu Commands ----------
+  // ---------- Userscript Floating Liquid Glass Panel & Menu Commands ----------
   const Engine = window.YTShuffleEngine;
+  const I18n = window.YTShuffleI18n;
   const KEYS = {
     CONFIG: 'yt_ar_config',
     HISTORY: 'yt_ar_history',
@@ -168,6 +174,7 @@ ${contentSrc}
     if (!panelEl) return;
     const data = await chrome.storage.local.get([KEYS.CONFIG, KEYS.HISTORY, KEYS.ANOMALIES]);
     const cfg = { ...Engine.DEFAULT_CONFIG, ...(data[KEYS.CONFIG] || {}) };
+    const tr = (k, p) => I18n.t(cfg.language, k, p);
     const hist = Array.isArray(data[KEYS.HISTORY]) ? data[KEYS.HISTORY] : [];
     const anom = Array.isArray(data[KEYS.ANOMALIES]) ? data[KEYS.ANOMALIES] : [];
     const report = Engine.buildDiagnosticReport(hist, anom);
@@ -180,76 +187,137 @@ ${contentSrc}
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
+      gap: '8px',
       marginBottom: '10px',
     });
     const title = document.createElement('strong');
-    title.textContent = 'YT 防重複 & 真洗牌 (Userscript)';
-    title.style.fontSize = '13px';
+    title.textContent = tr('appTitleUserscript');
+    title.style.fontSize = '12.5px';
+
+    const rightControls = document.createElement('div');
+    Object.assign(rightControls.style, { display: 'flex', alignItems: 'center', gap: '6px' });
+
+    const langToggle = document.createElement('button');
+    langToggle.textContent = cfg.language === 'en' ? '繁中' : 'EN';
+    Object.assign(langToggle.style, {
+      padding: '2px 8px',
+      borderRadius: '999px',
+      border: '1px solid rgba(255,255,255,0.22)',
+      background: 'rgba(255,255,255,0.1)',
+      color: '#f8fafc',
+      fontSize: '10.5px',
+      fontWeight: '600',
+      cursor: 'pointer',
+    });
+    langToggle.onclick = async () => {
+      cfg.language = cfg.language === 'en' ? 'zh-TW' : 'en';
+      await chrome.storage.local.set({ [KEYS.CONFIG]: cfg });
+      renderPanel();
+    };
+
     const closeBtn = document.createElement('button');
     closeBtn.textContent = '✕';
     Object.assign(closeBtn.style, {
       background: 'transparent',
       border: 'none',
-      color: '#9ca3af',
+      color: '#94a3b8',
       cursor: 'pointer',
       fontSize: '14px',
     });
     closeBtn.onclick = () => {
       panelEl.style.display = 'none';
     };
+    rightControls.appendChild(langToggle);
+    rightControls.appendChild(closeBtn);
     head.appendChild(title);
-    head.appendChild(closeBtn);
+    head.appendChild(rightControls);
     panelEl.appendChild(head);
 
     const stats = document.createElement('div');
-    stats.style.fontSize = '12px';
-    stats.style.color = '#d1d5db';
-    stats.style.marginBottom = '10px';
-    stats.textContent =
-      '總播放 ' + report.totalPlays +
-      ' ｜ 重複率 ' + report.repeatRatePercent + '%' +
-      ' ｜ 異常 ' + report.totalAnomalies +
-      ' ｜ 已修正 ' + report.autoFixedCount;
+    Object.assign(stats.style, {
+      fontSize: '11.5px',
+      color: '#cbd5e1',
+      marginBottom: '10px',
+      padding: '7px 9px',
+      borderRadius: '9px',
+      background: 'rgba(255,255,255,0.05)',
+      border: '1px solid rgba(255,255,255,0.1)',
+    });
+    stats.textContent = tr('usStatsLine', {
+      plays: report.totalPlays,
+      rate: report.repeatRatePercent,
+      anomalies: report.totalAnomalies,
+      fixed: report.autoFixedCount,
+    });
     panelEl.appendChild(stats);
 
     if (live && live.deckStats && live.deckStats.total > 0) {
       const ds = live.deckStats;
       const deckInfo = document.createElement('div');
       Object.assign(deckInfo.style, {
-        fontSize: '12px',
-        padding: '8px',
-        borderRadius: '8px',
-        background: '#1f2430',
+        fontSize: '11.5px',
+        padding: '8px 9px',
+        borderRadius: '9px',
+        background: 'rgba(59,130,246,0.12)',
+        border: '1px solid rgba(147,197,253,0.28)',
         marginBottom: '10px',
-        color: '#93c5fd',
+        color: '#bfdbfe',
       });
-      deckInfo.textContent =
-        '真洗牌清單：已播 ' + ds.playedCount + ' / ' + ds.total + ' 首（第 ' + ds.round + ' 輪，剩餘 ' + ds.remaining + ' 首）';
+      deckInfo.textContent = tr('usDeckLine', {
+        played: ds.playedCount,
+        total: ds.total,
+        round: ds.round,
+        remaining: ds.remaining,
+      });
       panelEl.appendChild(deckInfo);
     }
 
-    const makeBtn = (label, bg, onClick) => {
+    const makeGlassBtn = (label, variant, onClick) => {
       const b = document.createElement('button');
       b.textContent = label;
+      const styles = {
+        primary: {
+          background: 'linear-gradient(180deg, rgba(59,130,246,0.72), rgba(37,99,235,0.52))',
+          border: '1px solid rgba(147,197,253,0.45)',
+        },
+        good: {
+          background: 'linear-gradient(180deg, rgba(16,185,129,0.72), rgba(5,150,105,0.52))',
+          border: '1px solid rgba(110,231,183,0.45)',
+        },
+        warn: {
+          background: 'linear-gradient(180deg, rgba(245,158,11,0.72), rgba(217,119,6,0.52))',
+          border: '1px solid rgba(253,230,138,0.42)',
+        },
+        secondary: {
+          background: 'linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.05))',
+          border: '1px solid rgba(255,255,255,0.18)',
+        },
+        danger: {
+          background: 'linear-gradient(180deg, rgba(239,68,68,0.35), rgba(185,28,28,0.22))',
+          border: '1px solid rgba(248,113,113,0.42)',
+        },
+      }[variant || 'secondary'];
+
       Object.assign(b.style, {
         width: '100%',
-        padding: '7px 10px',
+        padding: '7.5px 10px',
         marginBottom: '6px',
-        border: 'none',
-        borderRadius: '7px',
-        background: bg,
-        color: '#fff',
+        borderRadius: '9px',
+        color: '#f8fafc',
         fontSize: '12px',
         fontWeight: '600',
         cursor: 'pointer',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 12px rgba(0,0,0,0.25)',
+        backdropFilter: 'blur(12px)',
+        ...styles,
       });
       b.onclick = onClick;
       panelEl.appendChild(b);
     };
 
-    makeBtn(
-      cfg.enabled ? '狀態：已啟用（點擊停用）' : '狀態：已停用（點擊啟用）',
-      cfg.enabled ? '#059669' : '#4b5563',
+    makeGlassBtn(
+      cfg.enabled ? tr('usStateEnabled') : tr('usStateDisabled'),
+      cfg.enabled ? 'good' : 'secondary',
       async () => {
         cfg.enabled = !cfg.enabled;
         await chrome.storage.local.set({ [KEYS.CONFIG]: cfg });
@@ -257,9 +325,9 @@ ${contentSrc}
       }
     );
 
-    makeBtn(
-      cfg.detectOnly ? '模式：僅偵測（點擊改為自動修正）' : '模式：自動偵測並修正（點擊改僅偵測）',
-      cfg.detectOnly ? '#d97706' : '#2563eb',
+    makeGlassBtn(
+      cfg.detectOnly ? tr('usModeDetectOnly') : tr('usModeAutoFix'),
+      cfg.detectOnly ? 'warn' : 'primary',
       async () => {
         cfg.detectOnly = !cfg.detectOnly;
         await chrome.storage.local.set({ [KEYS.CONFIG]: cfg });
@@ -267,23 +335,23 @@ ${contentSrc}
       }
     );
 
-    makeBtn('立即跳到下一首未播', '#2563eb', async () => {
+    makeGlassBtn(tr('btnSkipFresh'), 'primary', async () => {
       await dispatchInternalMessage({ type: 'SKIP_TO_FRESH' });
       panelEl.style.display = 'none';
     });
 
     if (live && live.currentPlaylistId && !live.isInfiniteMix) {
-      makeBtn('完整載入大型清單（>100 首）並真洗牌', '#374151', async () => {
+      makeGlassBtn(tr('btnLoadFull'), 'secondary', async () => {
         await dispatchInternalMessage({ type: 'LOAD_FULL_PLAYLIST' });
         renderPanel();
       });
-      makeBtn('重新真洗牌當前清單', '#374151', async () => {
+      makeGlassBtn(tr('btnReshuffle'), 'secondary', async () => {
         await dispatchInternalMessage({ type: 'RESHUFFLE_DECK' });
         renderPanel();
       });
     }
 
-    makeBtn('匯出 JSON 診斷報告', '#374151', () => {
+    makeGlassBtn(tr('btnExportReport'), 'secondary', () => {
       const payload = {
         ...report,
         config: cfg,
@@ -299,30 +367,30 @@ ${contentSrc}
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
 
-    makeBtn('檢查 GitHub 新版本 (目前 v${manifest.version})', '#1f2937', async () => {
+    makeGlassBtn(tr('usCheckUpdate', { version: '${manifest.version}' }), 'secondary', async () => {
       try {
         const resp = await fetch('https://api.github.com/repos/MasonKLiu/youtube-shuffle-fix/releases/latest', {
           headers: { Accept: 'application/vnd.github+json' },
         });
         if (!resp.ok) {
-          alert('檢查版本失敗 (HTTP ' + resp.status + ')');
+          alert(tr('usCheckFailed', { status: resp.status }));
           return;
         }
         const rel = await resp.json();
         const latest = rel.tag_name || '';
         if (latest && Engine.compareVersions(latest, '${manifest.version}') > 0) {
-          if (confirm('發現新版本 ' + latest + '（目前 v${manifest.version}），是否開啟下載更新？')) {
+          if (confirm(tr('usConfirmUpdate', { latest, current: '${manifest.version}' }))) {
             window.open('https://github.com/MasonKLiu/youtube-shuffle-fix/releases/latest/download/youtube-anti-repeat.user.js', '_blank');
           }
         } else {
-          alert('目前已是最新版本 (v${manifest.version})！');
+          alert(tr('usAlreadyLatest', { current: '${manifest.version}' }));
         }
       } catch (err) {
-        alert('無法連線至 GitHub 檢查版本：' + err.message);
+        alert(tr('usOffline', { error: err.message }));
       }
     });
 
-    makeBtn('清除歷史與異常紀錄', '#7f1d1d', async () => {
+    makeGlassBtn(tr('btnClearData'), 'danger', async () => {
       await chrome.storage.local.set({
         [KEYS.HISTORY]: [],
         [KEYS.ANOMALIES]: [],
@@ -339,16 +407,18 @@ ${contentSrc}
       Object.assign(panelEl.style, {
         position: 'fixed',
         right: '20px',
-        bottom: '64px',
+        bottom: '68px',
         zIndex: '2147483647',
-        width: '300px',
-        padding: '12px',
-        borderRadius: '12px',
-        background: 'rgba(15, 17, 23, 0.96)',
-        color: '#f9fafb',
-        border: '1px solid #374151',
-        boxShadow: '0 12px 32px rgba(0,0,0,0.55)',
-        fontFamily: 'system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif',
+        width: '312px',
+        padding: '13px',
+        borderRadius: '16px',
+        background: 'rgba(13, 18, 30, 0.8)',
+        color: '#f8fafc',
+        border: '1px solid rgba(255,255,255,0.18)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 18px 42px rgba(0,0,0,0.55)',
+        backdropFilter: 'blur(22px) saturate(165%)',
+        WebkitBackdropFilter: 'blur(22px) saturate(165%)',
+        fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif',
         display: 'none',
       });
       document.body.appendChild(panelEl);
@@ -362,23 +432,24 @@ ${contentSrc}
     if (document.getElementById('yt-ar-us-fab')) return;
     const fab = document.createElement('button');
     fab.id = 'yt-ar-us-fab';
-    fab.title = 'YouTube 防重複與真亂數播放面板';
+    fab.title = 'YT Anti-Repeat & True Shuffle';
     fab.textContent = '🔀';
     Object.assign(fab.style, {
       position: 'fixed',
       right: '18px',
       bottom: '18px',
       zIndex: '2147483646',
-      width: '38px',
-      height: '38px',
+      width: '40px',
+      height: '40px',
       borderRadius: '50%',
-      border: '1px solid rgba(255,255,255,0.18)',
-      background: 'rgba(17, 24, 39, 0.85)',
+      border: '1px solid rgba(255,255,255,0.28)',
+      background: 'linear-gradient(145deg, rgba(255,255,255,0.18), rgba(15,23,42,0.75))',
       color: '#fff',
       fontSize: '16px',
       cursor: 'pointer',
-      boxShadow: '0 4px 14px rgba(0,0,0,0.4)',
-      backdropFilter: 'blur(6px)',
+      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.4), 0 8px 22px rgba(0,0,0,0.45)',
+      backdropFilter: 'blur(16px) saturate(165%)',
+      WebkitBackdropFilter: 'blur(16px) saturate(165%)',
     });
     fab.onclick = togglePanel;
     document.body.appendChild(fab);

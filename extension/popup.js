@@ -2,6 +2,7 @@
   'use strict';
 
   const Engine = window.YTShuffleEngine;
+  const I18n = window.YTShuffleI18n;
   const STORAGE_KEYS = {
     CONFIG: 'yt_ar_config',
     HISTORY: 'yt_ar_history',
@@ -14,24 +15,9 @@
   const GITHUB_LATEST_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
   const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
   const UPDATE_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-  const CURRENT_VERSION = chrome.runtime.getManifest().version || '1.0.0';
+  const CURRENT_VERSION = chrome.runtime.getManifest().version || '1.1.0';
   let latestReleaseUrl = GITHUB_RELEASES_URL;
-
-  const TYPE_LABELS = {
-    immediate_repeat: '連續重播',
-    ping_pong_loop: '雙曲來回循環',
-    short_cycle_loop: '小範圍鬼打牆',
-    shuffle_stagnation: '亂數洗牌停滯',
-    cooldown_repeat: '冷卻期內重播',
-    video_loop_flag: '單曲循環鎖定',
-  };
-
-  const ACTION_LABELS = {
-    skipped_to_unplayed: '已改播未播清單曲',
-    rerouted_autoplay: '已導向新鮮推薦',
-    cleared_loop: '已解除單曲循環',
-    detected_only: '僅偵測紀錄',
-  };
+  let lastUpdateInfo = null;
 
   let currentConfig = { ...Engine.DEFAULT_CONFIG };
   let currentHistory = [];
@@ -39,16 +25,33 @@
   let activeTabId = null;
 
   const $ = (id) => document.getElementById(id);
+  const tr = (key, params) => I18n.t(currentConfig.language, key, params);
 
   function formatTime(ts) {
     if (!ts) return '';
     const d = new Date(ts);
-    return d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const locale = currentConfig.language === 'en' ? 'en-US' : 'zh-TW';
+    return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
 
   async function saveConfig() {
     await chrome.storage.local.set({ [STORAGE_KEYS.CONFIG]: currentConfig });
     chrome.runtime.sendMessage({ type: 'UPDATE_BADGE' }).catch(() => {});
+  }
+
+  function applyStaticI18n() {
+    const lang = I18n.normalizeLang(currentConfig.language);
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (key) el.textContent = tr(key);
+    });
+    const switchLabel = $('masterSwitchLabel');
+    if (switchLabel) switchLabel.title = tr('masterSwitchTooltip');
+
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.lang === lang);
+    });
   }
 
   function renderSettings() {
@@ -71,16 +74,16 @@
     $('statAutoFixed').textContent = String(report.autoFixedCount);
 
     const healthBadge = $('healthBadge');
-    healthBadge.className = 'badge';
+    healthBadge.className = 'glass-badge';
     if (report.healthStatus === 'looping_detected') {
       healthBadge.classList.add('danger');
-      healthBadge.textContent = '偵測到高頻循環';
+      healthBadge.textContent = tr('healthLooping');
     } else if (report.healthStatus === 'minor_repeats') {
       healthBadge.classList.add('warn');
-      healthBadge.textContent = '有零星重複';
+      healthBadge.textContent = tr('healthMinor');
     } else {
       healthBadge.classList.add('good');
-      healthBadge.textContent = '播放健康正常';
+      healthBadge.textContent = tr('healthHealthy');
     }
 
     // Anomalies list
@@ -89,7 +92,7 @@
     if (currentAnomalies.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty';
-      empty.textContent = '尚未偵測到重複或鬼打牆異常。';
+      empty.textContent = tr('emptyAnomalies');
       anomaliesList.appendChild(empty);
     } else {
       const recent = currentAnomalies.slice().reverse().slice(0, 40);
@@ -106,14 +109,14 @@
 
         const typeTag = document.createElement('span');
         typeTag.className = 'list-item-tag';
-        typeTag.textContent = TYPE_LABELS[a.type] || a.type;
+        typeTag.textContent = tr(`type_${a.type}`);
         metaEl.appendChild(typeTag);
 
         if (a.actionTaken) {
           const actTag = document.createElement('span');
           actTag.className =
             a.actionTaken === 'detected_only' ? 'list-item-tag' : 'list-item-tag fixed';
-          actTag.textContent = ACTION_LABELS[a.actionTaken] || a.actionTaken;
+          actTag.textContent = tr(`action_${a.actionTaken}`);
           metaEl.appendChild(actTag);
         }
 
@@ -137,7 +140,7 @@
       for (const r of report.topRepeated.slice(0, 5)) {
         const row = document.createElement('div');
         row.className = 'mini-item';
-        row.textContent = `(${r.count} 次) ${r.title}`;
+        row.textContent = tr('timesUnit', { count: r.count, title: r.title });
         topList.appendChild(row);
       }
     } else {
@@ -150,7 +153,7 @@
     if (currentHistory.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty';
-      empty.textContent = '尚無播放紀錄。';
+      empty.textContent = tr('emptyHistory');
       historyList.appendChild(empty);
     } else {
       const recentH = currentHistory.slice().reverse().slice(0, 50);
@@ -164,7 +167,9 @@
 
         const metaEl = document.createElement('div');
         metaEl.className = 'list-item-meta';
-        metaEl.textContent = `${formatTime(h.timestamp)} · ${h.source === 'youtube_music' ? 'YT Music' : 'YouTube'}${h.playlistId ? ' · 清單模式' : ' · 自動播放'}`;
+        const src = h.source === 'youtube_music' ? 'YT Music' : 'YouTube';
+        const mode = h.playlistId ? tr('modePlaylist') : tr('modeAutoplay');
+        metaEl.textContent = `${formatTime(h.timestamp)} · ${src} · ${mode}`;
 
         item.appendChild(titleEl);
         item.appendChild(metaEl);
@@ -178,7 +183,7 @@
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
       const tab = tabs[0];
       if (!tab || !tab.id || !tab.url || !/youtube\.com/.test(tab.url)) {
-        $('statusSubtitle').textContent = '請開啟 YouTube 或 YouTube Music 分頁';
+        $('statusSubtitle').textContent = tr('openYtTab');
         $('liveDeckCard').classList.add('hidden');
         return;
       }
@@ -186,20 +191,23 @@
       activeTabId = tab.id;
       const res = await chrome.tabs.sendMessage(tab.id, { type: 'GET_LIVE_STATUS' });
       if (!res || !res.ok) {
-        $('statusSubtitle').textContent = '等待頁面播放影片…';
+        $('statusSubtitle').textContent = tr('waitingVideo');
         return;
       }
 
       $('statusSubtitle').textContent = res.currentTitle
-        ? `播放中：${res.currentTitle}`
-        : 'YouTube 分頁監控中';
+        ? tr('nowPlaying', { title: res.currentTitle })
+        : tr('monitoringTab');
 
       if (res.deckStats && res.deckStats.total > 0) {
         const ds = res.deckStats;
         $('liveDeckCard').classList.remove('hidden');
-        $('deckRoundBadge').textContent = `第 ${ds.round} 輪`;
-        $('deckProgressText').textContent = `已播 ${ds.playedCount} / ${ds.total} 首`;
-        $('deckRemainingText').textContent = `剩餘 ${ds.remaining} 首未播`;
+        $('deckRoundBadge').textContent = tr('deckRound', { round: ds.round });
+        $('deckProgressText').textContent = tr('deckPlayed', {
+          played: ds.playedCount,
+          total: ds.total,
+        });
+        $('deckRemainingText').textContent = tr('deckRemaining', { remaining: ds.remaining });
         const pct = Math.round((ds.playedCount / ds.total) * 100);
         $('deckProgressBar').style.width = `${pct}%`;
 
@@ -208,10 +216,13 @@
         if (res.playlistLoadState && res.playlistLoadState.inProgress) {
           loadNotice.classList.remove('hidden');
           loadNotice.textContent = res.playlistLoadState.expected
-            ? `⏳ 正在自動捲動載入清單：${res.playlistLoadState.loaded} / ${res.playlistLoadState.expected} 首…`
-            : `⏳ 正在自動捲動載入清單：已抓取 ${res.playlistLoadState.loaded} 首…`;
+            ? tr('deckLoadingProgress', {
+                loaded: res.playlistLoadState.loaded,
+                expected: res.playlistLoadState.expected,
+              })
+            : tr('deckLoadingUnknown', { loaded: res.playlistLoadState.loaded });
           loadBtn.disabled = true;
-          loadBtn.textContent = '清單載入中…';
+          loadBtn.textContent = tr('btnLoading');
         } else if (res.isInfiniteMix) {
           loadNotice.classList.add('hidden');
           loadBtn.classList.add('hidden');
@@ -220,11 +231,17 @@
           loadBtn.disabled = false;
           if (res.expectedPlaylistTotal && ds.total < res.expectedPlaylistTotal) {
             loadNotice.classList.remove('hidden');
-            loadNotice.textContent = `目前僅載入 ${ds.total} / ${res.expectedPlaylistTotal} 首，可點下方按鈕載入完整清單`;
-            loadBtn.textContent = `載入完整清單 (${ds.total}/${res.expectedPlaylistTotal})`;
+            loadNotice.textContent = tr('deckPartialNotice', {
+              loaded: ds.total,
+              expected: res.expectedPlaylistTotal,
+            });
+            loadBtn.textContent = tr('btnLoadFullPartial', {
+              loaded: ds.total,
+              expected: res.expectedPlaylistTotal,
+            });
           } else {
             loadNotice.classList.add('hidden');
-            loadBtn.textContent = '完整載入大型清單並真洗牌';
+            loadBtn.textContent = tr('btnLoadFull');
           }
         }
 
@@ -234,7 +251,7 @@
           ds.nextPreview.slice(0, 3).forEach((t, idx) => {
             const row = document.createElement('div');
             row.className = 'mini-item';
-            row.textContent = `接下來 #${idx + 1}：${t.title}`;
+            row.textContent = tr('deckNextItem', { idx: idx + 1, title: t.title });
             nextList.appendChild(row);
           });
         }
@@ -242,32 +259,17 @@
         $('liveDeckCard').classList.add('hidden');
       }
     } catch {
-      $('statusSubtitle').textContent = '請重新整理 YouTube 分頁以啟用監控';
+      $('statusSubtitle').textContent = tr('reloadTabHint');
       $('liveDeckCard').classList.add('hidden');
     }
   }
 
-  async function loadAll() {
-    const data = await chrome.storage.local.get([
-      STORAGE_KEYS.CONFIG,
-      STORAGE_KEYS.HISTORY,
-      STORAGE_KEYS.ANOMALIES,
-    ]);
-    currentConfig = { ...Engine.DEFAULT_CONFIG, ...(data[STORAGE_KEYS.CONFIG] || {}) };
-    currentHistory = Array.isArray(data[STORAGE_KEYS.HISTORY]) ? data[STORAGE_KEYS.HISTORY] : [];
-    currentAnomalies = Array.isArray(data[STORAGE_KEYS.ANOMALIES]) ? data[STORAGE_KEYS.ANOMALIES] : [];
-
-    renderSettings();
-    renderReport();
-    await refreshLiveTabStatus();
-    checkForUpdates(false);
-  }
-
   function renderUpdateState(info) {
+    lastUpdateInfo = info;
     const statusEl = $('versionStatusText');
     const banner = $('updateBanner');
     if (!info) {
-      statusEl.textContent = `目前版本：v${CURRENT_VERSION}`;
+      statusEl.textContent = tr('versionCurrent', { current: CURRENT_VERSION });
       banner.classList.add('hidden');
       return;
     }
@@ -277,12 +279,18 @@
     latestReleaseUrl = info.downloadUrl || info.htmlUrl || GITHUB_RELEASES_URL;
 
     if (hasUpdate) {
-      statusEl.textContent = `目前 v${CURRENT_VERSION} → 最新 ${latest}（可更新）`;
+      statusEl.textContent = tr('versionHasUpdate', {
+        current: CURRENT_VERSION,
+        latest,
+      });
       banner.classList.remove('hidden');
       $('updateVersionBadge').textContent = latest;
-      $('updateBannerDesc').textContent = `目前版本 v${CURRENT_VERSION}，GitHub 已發布 ${latest}，點擊下載最新擴充功能套件。`;
+      $('updateBannerDesc').textContent = tr('updateBannerDesc', {
+        current: CURRENT_VERSION,
+        latest,
+      });
     } else {
-      statusEl.textContent = `目前已是最新版本 (v${CURRENT_VERSION})`;
+      statusEl.textContent = tr('versionUpToDate', { current: CURRENT_VERSION });
       banner.classList.add('hidden');
     }
   }
@@ -300,8 +308,8 @@
 
       if (force) {
         btn.disabled = true;
-        btn.textContent = '檢查中…';
-        statusEl.textContent = `正在連線 GitHub 檢查版本（目前 v${CURRENT_VERSION}）…`;
+        btn.textContent = tr('btnChecking');
+        statusEl.textContent = tr('versionChecking', { current: CURRENT_VERSION });
       }
 
       const resp = await fetch(GITHUB_LATEST_API, {
@@ -311,8 +319,8 @@
         if (force) {
           statusEl.textContent =
             resp.status === 404
-              ? `目前版本 v${CURRENT_VERSION}（GitHub 尚無正式 Release）`
-              : `檢查失敗 (HTTP ${resp.status})`;
+              ? tr('versionNoRelease', { current: CURRENT_VERSION })
+              : tr('versionCheckHttpErr', { status: resp.status });
         }
         return;
       }
@@ -331,17 +339,49 @@
       renderUpdateState(info);
     } catch {
       if (force) {
-        statusEl.textContent = `目前 v${CURRENT_VERSION}（無法連線至 GitHub）`;
+        statusEl.textContent = tr('versionCheckOffline', { current: CURRENT_VERSION });
       }
     } finally {
       if (force) {
         btn.disabled = false;
-        btn.textContent = '檢查更新';
+        btn.textContent = tr('btnCheckUpdate');
       }
     }
   }
 
+  async function rerenderAll() {
+    applyStaticI18n();
+    renderSettings();
+    renderReport();
+    renderUpdateState(lastUpdateInfo);
+    await refreshLiveTabStatus();
+  }
+
+  async function loadAll() {
+    const data = await chrome.storage.local.get([
+      STORAGE_KEYS.CONFIG,
+      STORAGE_KEYS.HISTORY,
+      STORAGE_KEYS.ANOMALIES,
+    ]);
+    currentConfig = { ...Engine.DEFAULT_CONFIG, ...(data[STORAGE_KEYS.CONFIG] || {}) };
+    currentHistory = Array.isArray(data[STORAGE_KEYS.HISTORY]) ? data[STORAGE_KEYS.HISTORY] : [];
+    currentAnomalies = Array.isArray(data[STORAGE_KEYS.ANOMALIES]) ? data[STORAGE_KEYS.ANOMALIES] : [];
+
+    await rerenderAll();
+    checkForUpdates(false);
+  }
+
   // ---------- Event Listeners ----------
+
+  document.querySelectorAll('.lang-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const nextLang = I18n.normalizeLang(btn.dataset.lang);
+      if (currentConfig.language === nextLang) return;
+      currentConfig.language = nextLang;
+      await saveConfig();
+      await rerenderAll();
+    });
+  });
 
   document.querySelectorAll('.tab').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -400,7 +440,7 @@
       await chrome.tabs.sendMessage(activeTabId, { type: 'SKIP_TO_FRESH' });
       window.close();
     } catch {
-      $('statusSubtitle').textContent = '無法連線到 YouTube 分頁，請重整頁面';
+      $('statusSubtitle').textContent = tr('cannotConnectTab');
     }
   }
 
@@ -415,7 +455,7 @@
         await refreshLiveTabStatus();
       }
     } catch {
-      $('statusSubtitle').textContent = '無法連線到 YouTube 分頁';
+      $('statusSubtitle').textContent = tr('cannotConnectTab');
     }
   });
 
@@ -423,14 +463,14 @@
     if (!activeTabId) return;
     const btn = $('btnLoadFullPlaylist');
     btn.disabled = true;
-    btn.textContent = '正在捲動載入完整清單…';
+    btn.textContent = tr('btnScrollingLoad');
     try {
       await chrome.tabs.sendMessage(activeTabId, { type: 'LOAD_FULL_PLAYLIST' });
       await refreshLiveTabStatus();
     } catch {
-      $('statusSubtitle').textContent = '無法連線到 YouTube 分頁，請重整頁面';
+      $('statusSubtitle').textContent = tr('cannotConnectTab');
       btn.disabled = false;
-      btn.textContent = '完整載入大型清單並真洗牌';
+      btn.textContent = tr('btnLoadFull');
     }
   });
 

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "YouTube 防重複與真亂數播放 (Anti-Repeat & True Shuffle)",
   "short_name": "YT Anti-Repeat",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "偵測 YouTube / YouTube Music 自動播放與亂數播放的反覆鬼打牆問題，並透過無重複 Fisher-Yates 真洗牌與冷卻防重複機制自動解決。",
   "permissions": [
     "storage",
@@ -38,6 +38,7 @@
       ],
       "js": [
         "core/engine.js",
+        "core/i18n.js",
         "content.js"
       ],
       "run_at": "document_idle"

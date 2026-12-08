@@ -10,6 +10,7 @@ import { evaluateUpdate } from '../scripts/check-update.mjs';
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const Engine = require('../extension/core/engine.js');
+const I18n = require('../extension/core/i18n.js');
 
 function makeRng(seed = 42) {
   let s = seed >>> 0;
@@ -355,4 +356,15 @@ test('compareVersions and evaluateUpdate detect newer GitHub releases accurately
 
   const same = evaluateUpdate('1.0.0', 'v1.0.0');
   assert.equal(same.updateAvailable, false);
+});
+
+test('i18n module has full key parity between zh-TW and en and interpolates params', () => {
+  const zhKeys = Object.keys(I18n.MESSAGES['zh-TW']).sort();
+  const enKeys = Object.keys(I18n.MESSAGES.en).sort();
+  assert.deepEqual(enKeys, zhKeys, 'zh-TW and en dictionaries must have identical keys');
+
+  assert.equal(I18n.t('zh-TW', 'deckRound', { round: 2 }), '第 2 輪');
+  assert.equal(I18n.t('en', 'deckRound', { round: 2 }), 'Round 2');
+  assert.equal(I18n.normalizeLang('en-US'), 'en');
+  assert.equal(I18n.normalizeLang('zh-Hant'), 'zh-TW');
 });

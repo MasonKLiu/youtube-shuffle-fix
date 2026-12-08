@@ -45,6 +45,8 @@ Tracks playback history locally (stored only in browser local storage—no exter
 - **Respects Manual Playback & Anti-Thrash Safety**:
   - Clicking a song manually within 2.5s is respected and will not be force-skipped.
   - Built-in rate guard (max 3 auto-skips in 15 seconds) prevents runaway redirect loops.
+- **Liquid Glass UI & Instant Bilingual Switcher (`繁中 | EN`)**:
+  - Frosted glass cards, specular glass buttons, and subtle spring micro-interactions across both the extension popup and Userscript floating panel, with a one-click **`繁中 | EN`** language switcher (also applied live to on-page toast alerts).
 - **Detect-Only Mode & JSON Diagnostic Reports**:
   - Toggle **Detect-Only Mode** to observe and log YouTube's repeat behavior without auto-skipping, and export full JSON diagnostic reports (repeat rate, top repeated songs, anomaly log).
 

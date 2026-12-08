@@ -3,180 +3,200 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YouTube 防重複與真亂數播放</title>
+  <title>YT Anti-Repeat &amp; True Shuffle</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <header class="header">
-    <div class="brand">
-      <div class="logo-dot"></div>
-      <div>
-        <h1>YT 防重複 &amp; 真洗牌</h1>
-        <p id="statusSubtitle" class="subtitle">載入狀態中…</p>
-      </div>
-    </div>
-    <label class="switch" title="總開關">
-      <input type="checkbox" id="toggleEnabled" />
-      <span class="slider"></span>
-    </label>
-  </header>
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
 
-  <section class="card stats-grid">
-    <div class="stat-box">
-      <span class="stat-label">總播放次數</span>
-      <strong id="statTotalPlays" class="stat-value">0</strong>
-    </div>
-    <div class="stat-box">
-      <span class="stat-label">重複率</span>
-      <strong id="statRepeatRate" class="stat-value">0%</strong>
-    </div>
-    <div class="stat-box">
-      <span class="stat-label">已偵測異常</span>
-      <strong id="statAnomalies" class="stat-value warn">0</strong>
-    </div>
-    <div class="stat-box">
-      <span class="stat-label">自動攔截修正</span>
-      <strong id="statAutoFixed" class="stat-value good">0</strong>
-    </div>
-  </section>
+  <div class="shell">
+    <header class="header">
+      <div class="brand">
+        <div class="logo-glass" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 3 21 3 21 8"></polyline>
+            <line x1="4" y1="20" x2="21" y2="3"></line>
+            <polyline points="21 16 21 21 16 21"></polyline>
+            <line x1="15" y1="15" x2="21" y2="21"></line>
+            <line x1="4" y1="4" x2="9" y2="9"></line>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 data-i18n="appTitle">YT 防重複 &amp; 真洗牌</h1>
+          <p id="statusSubtitle" class="subtitle" data-i18n="loadingStatus">載入狀態中…</p>
+        </div>
+      </div>
 
-  <section id="liveDeckCard" class="card hidden">
-    <div class="card-head">
-      <h2>真亂數播放清單狀態</h2>
-      <span id="deckRoundBadge" class="badge">第 1 輪</span>
-    </div>
-    <div class="deck-meta">
-      <span id="deckProgressText">已播 0 / 0 首</span>
-      <span id="deckRemainingText">剩餘 0 首未播</span>
-    </div>
-    <div class="progress-track">
-      <div id="deckProgressBar" class="progress-fill" style="width: 0%"></div>
-    </div>
-    <div id="deckNextList" class="mini-list"></div>
-    <div id="deckLoadNotice" class="list-item-meta hidden"></div>
-    <div class="action-row">
-      <button id="btnSkipFresh" class="btn primary">跳到下一首未播</button>
-      <button id="btnReshuffle" class="btn secondary">重新真洗牌</button>
-    </div>
-    <div class="action-row">
-      <button id="btnLoadFullPlaylist" class="btn secondary">完整載入大型清單並真洗牌</button>
-    </div>
-  </section>
+      <div class="header-controls">
+        <div class="lang-pill" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang="zh-TW">繁中</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+        <label class="switch" id="masterSwitchLabel" title="總開關">
+          <input type="checkbox" id="toggleEnabled" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </header>
 
-  <section id="autoplayActionCard" class="card">
-    <div class="card-head">
-      <h2>即時控制</h2>
-      <span id="healthBadge" class="badge good">狀態正常</span>
-    </div>
-    <div class="action-row">
-      <button id="btnSkipFreshGlobal" class="btn primary">強制換一首未播</button>
-      <button id="btnExportReport" class="btn secondary">匯出診斷報告</button>
-    </div>
-  </section>
+    <section class="glass-card stats-grid">
+      <div class="stat-box">
+        <span class="stat-label" data-i18n="statTotalPlays">總播放</span>
+        <strong id="statTotalPlays" class="stat-value">0</strong>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label" data-i18n="statRepeatRate">重複率</span>
+        <strong id="statRepeatRate" class="stat-value">0%</strong>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label" data-i18n="statAnomalies">偵測異常</span>
+        <strong id="statAnomalies" class="stat-value warn">0</strong>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label" data-i18n="statAutoFixed">自動修正</span>
+        <strong id="statAutoFixed" class="stat-value good">0</strong>
+      </div>
+    </section>
 
-  <section id="updateBanner" class="card hidden">
-    <div class="card-head">
-      <h2 id="updateBannerTitle">發現新版本</h2>
-      <span id="updateVersionBadge" class="badge good"></span>
-    </div>
-    <div id="updateBannerDesc" class="list-item-meta"></div>
-    <div class="action-row">
-      <button id="btnOpenRelease" class="btn primary">前往 GitHub 下載更新</button>
-    </div>
-  </section>
+    <section id="liveDeckCard" class="glass-card hidden">
+      <div class="card-head">
+        <h2 data-i18n="deckTitle">真亂數播放清單</h2>
+        <span id="deckRoundBadge" class="glass-badge">第 1 輪</span>
+      </div>
+      <div class="deck-meta">
+        <span id="deckProgressText">已播 0 / 0 首</span>
+        <span id="deckRemainingText">剩餘 0 首未播</span>
+      </div>
+      <div class="progress-track">
+        <div id="deckProgressBar" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <div id="deckNextList" class="mini-list"></div>
+      <div id="deckLoadNotice" class="list-item-meta hidden"></div>
+      <div class="action-row">
+        <button id="btnSkipFresh" class="glass-btn primary" data-i18n="btnSkipFresh">跳到下一首未播</button>
+        <button id="btnReshuffle" class="glass-btn secondary" data-i18n="btnReshuffle">重新真洗牌</button>
+      </div>
+      <div class="action-row">
+        <button id="btnLoadFullPlaylist" class="glass-btn secondary" data-i18n="btnLoadFull">完整載入大型清單並真洗牌</button>
+      </div>
+    </section>
 
-  <nav class="tabs">
-    <button class="tab active" data-tab="anomalies">偵測紀錄</button>
-    <button class="tab" data-tab="history">播放歷史</button>
-    <button class="tab" data-tab="settings">設定</button>
-  </nav>
+    <section id="autoplayActionCard" class="glass-card">
+      <div class="card-head">
+        <h2 data-i18n="liveControlTitle">即時控制</h2>
+        <span id="healthBadge" class="glass-badge good" data-i18n="healthHealthy">播放健康正常</span>
+      </div>
+      <div class="action-row">
+        <button id="btnSkipFreshGlobal" class="glass-btn primary" data-i18n="btnForceSkip">強制換一首未播</button>
+        <button id="btnExportReport" class="glass-btn secondary" data-i18n="btnExportReport">匯出診斷報告</button>
+      </div>
+    </section>
 
-  <section id="tab-anomalies" class="tab-panel active">
-    <div id="anomaliesList" class="list-container">
-      <div class="empty">尚未偵測到重複或鬼打牆異常。</div>
-    </div>
-  </section>
+    <section id="updateBanner" class="glass-card update-card hidden">
+      <div class="card-head">
+        <h2 id="updateBannerTitle" data-i18n="updateAvailableTitle">發現新版本</h2>
+        <span id="updateVersionBadge" class="glass-badge good"></span>
+      </div>
+      <div id="updateBannerDesc" class="list-item-meta"></div>
+      <div class="action-row">
+        <button id="btnOpenRelease" class="glass-btn primary" data-i18n="btnOpenRelease">前往 GitHub 下載更新</button>
+      </div>
+    </section>
 
-  <section id="tab-history" class="tab-panel">
-    <div id="topRepeatedBox" class="sub-box hidden">
-      <h3>最常重複播放的歌曲</h3>
-      <div id="topRepeatedList" class="mini-list"></div>
-    </div>
-    <div id="historyList" class="list-container">
-      <div class="empty">尚無播放紀錄。</div>
-    </div>
-  </section>
+    <nav class="tabs-glass">
+      <button class="tab active" data-tab="anomalies" data-i18n="tabAnomalies">偵測紀錄</button>
+      <button class="tab" data-tab="history" data-i18n="tabHistory">播放歷史</button>
+      <button class="tab" data-tab="settings" data-i18n="tabSettings">設定</button>
+    </nav>
 
-  <section id="tab-settings" class="tab-panel">
-    <div class="setting-row">
-      <div>
-        <div class="setting-title">僅偵測模式（不自動跳轉）</div>
-        <div class="setting-desc">只記錄重複問題與提醒，不主動切歌</div>
+    <section id="tab-anomalies" class="tab-panel active">
+      <div id="anomaliesList" class="list-container"></div>
+    </section>
+
+    <section id="tab-history" class="tab-panel">
+      <div id="topRepeatedBox" class="sub-box hidden">
+        <h3 data-i18n="topRepeatedTitle">最常重複播放的歌曲</h3>
+        <div id="topRepeatedList" class="mini-list"></div>
       </div>
-      <input type="checkbox" id="optDetectOnly" />
-    </div>
-    <div class="setting-row">
-      <div>
-        <div class="setting-title">播放清單真亂數洗牌</div>
-        <div class="setting-desc">使用 Fisher-Yates 洗牌，整輪播完前絕不重複</div>
+      <div id="historyList" class="list-container"></div>
+    </section>
+
+    <section id="tab-settings" class="tab-panel">
+      <div class="setting-row">
+        <div>
+          <div class="setting-title" data-i18n="setDetectOnlyTitle">僅偵測模式（不自動跳轉）</div>
+          <div class="setting-desc" data-i18n="setDetectOnlyDesc">只記錄重複問題與提醒，不主動切歌</div>
+        </div>
+        <input type="checkbox" id="optDetectOnly" class="glass-check" />
       </div>
-      <input type="checkbox" id="optTrueShuffle" />
-    </div>
-    <div class="setting-row">
-      <div>
-        <div class="setting-title">自動載入大型清單（&gt;100 首）</div>
-        <div class="setting-desc">自動捲動抓取完整播放清單再洗牌（自動跳過無限 Mix）</div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title" data-i18n="setTrueShuffleTitle">播放清單真亂數洗牌</div>
+          <div class="setting-desc" data-i18n="setTrueShuffleDesc">使用 Fisher-Yates 洗牌，整輪播完前絕不重複</div>
+        </div>
+        <input type="checkbox" id="optTrueShuffle" class="glass-check" />
       </div>
-      <input type="checkbox" id="optAutoLoadLarge" />
-    </div>
-    <div class="setting-row">
-      <div>
-        <div class="setting-title">自動播放防重複導向</div>
-        <div class="setting-desc">自動避開近期播過的歌曲，改播新鮮推薦</div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title" data-i18n="setAutoLoadTitle">自動載入大型清單（&gt;100 首）</div>
+          <div class="setting-desc" data-i18n="setAutoLoadDesc">自動捲動抓取完整播放清單再洗牌（略過無限 Mix）</div>
+        </div>
+        <input type="checkbox" id="optAutoLoadLarge" class="glass-check" />
       </div>
-      <input type="checkbox" id="optAutoplayGuard" />
-    </div>
-    <div class="setting-row">
-      <div>
-        <div class="setting-title">自動解除單曲循環 (loop)</div>
-        <div class="setting-desc">偵測到影片 loop 屬性開啟時自動關閉</div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title" data-i18n="setAutoplayGuardTitle">自動播放防重複導向</div>
+          <div class="setting-desc" data-i18n="setAutoplayGuardDesc">自動避開近期播過的歌曲，改播新鮮推薦</div>
+        </div>
+        <input type="checkbox" id="optAutoplayGuard" class="glass-check" />
       </div>
-      <input type="checkbox" id="optClearLoop" />
-    </div>
-    <div class="setting-row">
-      <div>
-        <div class="setting-title">顯示畫面左下角提示</div>
-        <div class="setting-desc">攔截重複或切歌時顯示短暫通知</div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title" data-i18n="setClearLoopTitle">自動解除單曲循環 (loop)</div>
+          <div class="setting-desc" data-i18n="setClearLoopDesc">偵測到影片 loop 屬性開啟時自動關閉</div>
+        </div>
+        <input type="checkbox" id="optClearLoop" class="glass-check" />
       </div>
-      <input type="checkbox" id="optShowToast" />
-    </div>
-    <div class="setting-row">
-      <div>
-        <div class="setting-title">防重複冷卻首數</div>
-        <div class="setting-desc">最近 N 首內不重複播放</div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title" data-i18n="setShowToastTitle">顯示畫面左下角提示</div>
+          <div class="setting-desc" data-i18n="setShowToastDesc">攔截重複或切歌時顯示短暫通知</div>
+        </div>
+        <input type="checkbox" id="optShowToast" class="glass-check" />
       </div>
-      <input type="number" id="optCooldownTracks" min="1" max="200" class="num-input" />
-    </div>
-    <div class="setting-row">
-      <div>
-        <div class="setting-title">防重複冷卻時間（分鐘）</div>
-        <div class="setting-desc">設為 0 表示僅依首數判斷</div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title" data-i18n="setCooldownTracksTitle">防重複冷卻首數</div>
+          <div class="setting-desc" data-i18n="setCooldownTracksDesc">最近 N 首內不重複播放</div>
+        </div>
+        <input type="number" id="optCooldownTracks" min="1" max="200" class="num-input" />
       </div>
-      <input type="number" id="optCooldownMinutes" min="0" max="1440" class="num-input" />
-    </div>
-    <div class="setting-row">
-      <div>
-        <div class="setting-title">版本與更新檢查</div>
-        <div id="versionStatusText" class="setting-desc">目前版本：v1.0.0</div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title" data-i18n="setCooldownMinutesTitle">防重複冷卻時間（分鐘）</div>
+          <div class="setting-desc" data-i18n="setCooldownMinutesDesc">設為 0 表示僅依首數判斷</div>
+        </div>
+        <input type="number" id="optCooldownMinutes" min="0" max="1440" class="num-input" />
       </div>
-      <button id="btnCheckUpdate" class="btn secondary" style="flex: 0 0 auto; padding: 5px 10px;">檢查更新</button>
-    </div>
-    <div class="danger-row">
-      <button id="btnClearData" class="btn danger">清除所有歷史與偵測紀錄</button>
-    </div>
-  </section>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title" data-i18n="setVersionTitle">版本與更新檢查</div>
+          <div id="versionStatusText" class="setting-desc">目前版本：v1.1.0</div>
+        </div>
+        <button id="btnCheckUpdate" class="glass-btn secondary compact" data-i18n="btnCheckUpdate">檢查更新</button>
+      </div>
+      <div class="danger-row">
+        <button id="btnClearData" class="glass-btn danger" data-i18n="btnClearData">清除所有歷史與偵測紀錄</button>
+      </div>
+    </section>
+  </div>
 
   <script src="core/engine.js"></script>
+  <script src="core/i18n.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

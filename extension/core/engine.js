@@ -13,6 +13,7 @@
 
   const DEFAULT_CONFIG = Object.freeze({
     enabled: true,
+    language: 'zh-TW', // 'zh-TW' | 'en'
     detectOnly: false, // true = only detect & log, false = detect + auto-fix
     trueShuffleEnabled: true,
     autoLoadLargePlaylist: true,
