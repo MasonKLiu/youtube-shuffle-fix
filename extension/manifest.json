@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube 防重複與真亂數播放 (Anti-Repeat & True Shuffle)",
+  "short_name": "YT Anti-Repeat",
+  "version": "1.0.0",
+  "description": "偵測 YouTube / YouTube Music 自動播放與亂數播放的反覆鬼打牆問題，並透過無重複 Fisher-Yates 真洗牌與冷卻防重複機制自動解決。",
+  "permissions": [
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://music.youtube.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "YouTube 防重複與真亂數播放",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "core/engine.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

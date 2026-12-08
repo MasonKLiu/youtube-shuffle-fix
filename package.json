@@ -1,0 +1,30 @@
+{
+  "name": "youtube-shuffle-fix",
+  "version": "1.0.0",
+  "description": "Detect and fix YouTube & YouTube Music autoplay/shuffle repeat loops with Fisher-Yates True Shuffle, large-playlist auto-loading, and cooldown-based autoplay guard.",
+  "license": "MIT",
+  "author": "Liu Meng Tse",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MasonKLiu/youtube-shuffle-fix.git"
+  },
+  "homepage": "https://github.com/MasonKLiu/youtube-shuffle-fix#readme",
+  "keywords": [
+    "youtube",
+    "youtube-music",
+    "shuffle",
+    "autoplay",
+    "anti-repeat",
+    "chrome-extension",
+    "userscript",
+    "tampermonkey"
+  ],
+  "scripts": {
+    "build:userscript": "node scripts/build-userscript.mjs",
+    "test": "node --test tests/engine.test.mjs",
+    "check": "node --check extension/core/engine.js && node --check extension/content.js && node --check extension/background.js && node --check extension/popup.js && node --check userscript/youtube-anti-repeat.user.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

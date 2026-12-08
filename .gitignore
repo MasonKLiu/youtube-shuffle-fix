@@ -1,0 +1,15 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs & temporary files
+*.log
+npm-debug.log*
+
+# Exported diagnostic reports
+yt-anti-repeat-report-*.json
+
+# Dependencies (none required, kept for safety)
+node_modules/
