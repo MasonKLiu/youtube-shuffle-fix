@@ -19,10 +19,14 @@
     "userscript",
     "tampermonkey"
   ],
+  "bin": {
+    "yt-anti-repeat-analyze": "scripts/analyze-report.mjs"
+  },
   "scripts": {
     "build:userscript": "node scripts/build-userscript.mjs",
+    "analyze": "node scripts/analyze-report.mjs",
     "test": "node --test tests/engine.test.mjs",
-    "check": "node --check extension/core/engine.js && node --check extension/content.js && node --check extension/background.js && node --check extension/popup.js && node --check userscript/youtube-anti-repeat.user.js"
+    "check": "node --check extension/core/engine.js && node --check extension/content.js && node --check extension/background.js && node --check extension/popup.js && node --check userscript/youtube-anti-repeat.user.js && node --check scripts/analyze-report.mjs"
   },
   "engines": {
     "node": ">=18.0.0"

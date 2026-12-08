@@ -87,6 +87,21 @@
 - **一般自動播放模式（Autoplay）**：正常觀看影片即可。當 YouTube 試圖自動跳轉至近期剛聽過的歌曲時，工具會自動攔截並切換至新鮮推薦曲目，同時在左下角顯示短暫通知。
 - **查看診斷統計**：開啟擴充功能彈出視窗（或 Userscript 浮動面板），即可查看**總播放次數、重複率、已偵測異常數、自動攔截修正數、最常重複歌曲排行**，並可點擊 **「匯出診斷報告」** 下載 JSON 檔案。
 
+### 終端機診斷報告分析工具（CLI）
+
+可將從擴充功能或 Userscript 匯出的單份或多份 `yt-anti-repeat-report-*.json`（或整個資料夾）交給 CLI 工具自動去重合併，在終端機整理出**鬼打牆歌曲排行、異常類型長條統計、來源分布與改善建議**：
+
+```bash
+# 分析單份報告（預設繁體中文輸出）
+node scripts/analyze-report.mjs yt-anti-repeat-report-2026-12-08.json
+
+# 合併分析多份報告或整個資料夾，顯示前 15 首並以英文輸出
+node scripts/analyze-report.mjs ./reports --top 15 --lang en
+
+# 輸出合併後的 JSON 摘要（方便二次處理）
+node scripts/analyze-report.mjs report1.json report2.json --json
+```
+
 ### 可調設定項目
 
 | 設定項目 | 預設值 | 說明 |
@@ -147,7 +162,8 @@ youtube-shuffle-fix/
 ├── userscript/
 │   └── youtube-anti-repeat.user.js    # Tampermonkey / Violentmonkey 單檔腳本版
 ├── scripts/
-│   └── build-userscript.mjs           # 從擴充功能核心一鍵建置 .user.js 的腳本
+│   ├── build-userscript.mjs           # 從擴充功能核心一鍵建置 .user.js 的腳本
+│   └── analyze-report.mjs             # 終端機 JSON 診斷報告分析 CLI 工具
 └── tests/
     └── engine.test.mjs                # Node.js 內建單元測試
 ```

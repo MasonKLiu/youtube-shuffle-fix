@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { mergeReports, formatTerminalReport } from '../scripts/analyze-report.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -289,4 +290,51 @@ test('Tampermonkey userscript exists with valid metadata and bundled engine/load
   assert.match(src, /class TrueShuffleDeck/);
   assert.match(src, /async function loadFullPlaylist/);
   assert.match(src, /function pickFreshAutoplayCandidate/);
+});
+
+test('CLI analyzer merges multi-day reports with deduplication and ranks top looping tracks', () => {
+  const reportDay1 = {
+    recentHistory: [
+      { videoId: 'loopSong001', title: 'Loop Anthem', playlistId: 'PL1', source: 'youtube', timestamp: 1000 },
+      { videoId: 'freshSong02', title: 'Fresh Track', playlistId: 'PL1', source: 'youtube', timestamp: 2000 },
+      { videoId: 'loopSong001', title: 'Loop Anthem', playlistId: 'PL1', source: 'youtube', timestamp: 3000 },
+    ],
+    recentAnomalies: [
+      { id: 'anom-1', type: 'ping_pong_loop', severity: 'high', videoId: 'loopSong001', title: 'Loop Anthem', timestamp: 3000, actionTaken: 'skipped_to_unplayed' },
+    ],
+  };
+  const reportDay2 = {
+    recentHistory: [
+      // Duplicate of Day 1 entry (must be deduplicated)
+      { videoId: 'loopSong001', title: 'Loop Anthem', playlistId: 'PL1', source: 'youtube', timestamp: 3000 },
+      { videoId: 'loopSong001', title: 'Loop Anthem', playlistId: null, source: 'youtube_music', timestamp: 4000 },
+    ],
+    recentAnomalies: [
+      // Duplicate anomaly ID (must be deduplicated)
+      { id: 'anom-1', type: 'ping_pong_loop', severity: 'high', videoId: 'loopSong001', title: 'Loop Anthem', timestamp: 3000, actionTaken: 'skipped_to_unplayed' },
+      { id: 'anom-2', type: 'shuffle_stagnation', severity: 'high', videoId: 'loopSong001', title: 'Loop Anthem', timestamp: 4000, actionTaken: 'rerouted_autoplay' },
+    ],
+  };
+
+  const merged = mergeReports([{ data: reportDay1 }, { data: reportDay2 }], { topN: 5 });
+  assert.equal(merged.filesAnalyzed, 2);
+  assert.equal(merged.totalPlays, 4, 'Overlapping history entry must be deduplicated');
+  assert.equal(merged.uniqueTracks, 2);
+  assert.equal(merged.totalAnomalies, 2, 'Overlapping anomaly ID must be deduplicated');
+  assert.equal(merged.autoFixedCount, 2);
+  assert.equal(merged.fixRatePercent, 100);
+  assert.equal(merged.sources.youtube, 3);
+  assert.equal(merged.sources.youtube_music, 1);
+  assert.equal(merged.topLoopingTracks[0].videoId, 'loopSong001');
+  assert.equal(merged.topLoopingTracks[0].playCount, 3);
+  assert.equal(merged.topLoopingTracks[0].anomalyHits, 2);
+
+  const zhText = formatTerminalReport(merged, { lang: 'zh' });
+  assert.match(zhText, /鬼打牆 \/ 最常重複歌曲排行/);
+  assert.match(zhText, /Loop Anthem/);
+  assert.match(zhText, /播放清單亂數停滯/);
+
+  const enText = formatTerminalReport(merged, { lang: 'en' });
+  assert.match(enText, /Top Repeating \/ Looping Tracks/);
+  assert.match(enText, /Playlist Shuffle Stagnation/);
 });

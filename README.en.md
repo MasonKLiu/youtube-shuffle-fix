@@ -88,6 +88,21 @@ Bundles the exact same detection, large-playlist loader, and true-shuffle engine
 - **Autoplay Mode**: Watch normally. Whenever YouTube tries to loop back into a recently played track, the guard reroutes to a fresh recommendation and displays a brief bottom-left toast notification.
 - **Diagnostics**: Open the dashboard to view **Total Plays**, **Repeat Rate**, **Detected Anomalies**, **Auto-Fixed Count**, and **Top Repeated Songs**, or click **Export Diagnostic Report** to save a JSON file.
 
+### Diagnostic Report CLI Analyzer
+
+Analyze one or more exported `yt-anti-repeat-report-*.json` files (or an entire folder) in your terminal. The CLI automatically deduplicates overlapping exports and prints **Top Looping Tracks**, an **ASCII Anomaly Breakdown**, **Source/Mode Stats**, and **Actionable Recommendations**:
+
+```bash
+# Analyze a single report (English output)
+node scripts/analyze-report.mjs yt-anti-repeat-report-2026-12-08.json --lang en
+
+# Merge and analyze a folder of multi-day reports, showing top 15 looping tracks
+node scripts/analyze-report.mjs ./reports --top 15 --lang en
+
+# Output merged summary as JSON
+node scripts/analyze-report.mjs report1.json report2.json --json
+```
+
 ### Configurable Options
 
 | Setting | Default | Description |
@@ -148,7 +163,8 @@ youtube-shuffle-fix/
 ├── userscript/
 │   └── youtube-anti-repeat.user.js    # Bundled Tampermonkey / Violentmonkey userscript
 ├── scripts/
-│   └── build-userscript.mjs           # Builds the .user.js from extension core
+│   ├── build-userscript.mjs           # Builds the .user.js from extension core
+│   └── analyze-report.mjs             # Terminal CLI analyzer for exported JSON diagnostic reports
 └── tests/
     └── engine.test.mjs                # Node.js built-in unit tests
 ```
