@@ -10,7 +10,8 @@
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
-    "https://music.youtube.com/*"
+    "https://music.youtube.com/*",
+    "https://api.github.com/repos/MasonKLiu/youtube-shuffle-fix/*"
   ],
   "background": {
     "service_worker": "background.js"

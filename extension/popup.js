@@ -7,7 +7,15 @@
     HISTORY: 'yt_ar_history',
     ANOMALIES: 'yt_ar_anomalies',
     DECKS: 'yt_ar_decks',
+    UPDATE_CACHE: 'yt_ar_update_cache',
   };
+
+  const GITHUB_REPO = 'MasonKLiu/youtube-shuffle-fix';
+  const GITHUB_LATEST_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+  const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
+  const UPDATE_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+  const CURRENT_VERSION = chrome.runtime.getManifest().version || '1.0.0';
+  let latestReleaseUrl = GITHUB_RELEASES_URL;
 
   const TYPE_LABELS = {
     immediate_repeat: '連續重播',
@@ -252,6 +260,85 @@
     renderSettings();
     renderReport();
     await refreshLiveTabStatus();
+    checkForUpdates(false);
+  }
+
+  function renderUpdateState(info) {
+    const statusEl = $('versionStatusText');
+    const banner = $('updateBanner');
+    if (!info) {
+      statusEl.textContent = `目前版本：v${CURRENT_VERSION}`;
+      banner.classList.add('hidden');
+      return;
+    }
+
+    const latest = info.tagName || '';
+    const hasUpdate = latest && Engine.compareVersions(latest, CURRENT_VERSION) > 0;
+    latestReleaseUrl = info.downloadUrl || info.htmlUrl || GITHUB_RELEASES_URL;
+
+    if (hasUpdate) {
+      statusEl.textContent = `目前 v${CURRENT_VERSION} → 最新 ${latest}（可更新）`;
+      banner.classList.remove('hidden');
+      $('updateVersionBadge').textContent = latest;
+      $('updateBannerDesc').textContent = `目前版本 v${CURRENT_VERSION}，GitHub 已發布 ${latest}，點擊下載最新擴充功能套件。`;
+    } else {
+      statusEl.textContent = `目前已是最新版本 (v${CURRENT_VERSION})`;
+      banner.classList.add('hidden');
+    }
+  }
+
+  async function checkForUpdates(force = false) {
+    const statusEl = $('versionStatusText');
+    const btn = $('btnCheckUpdate');
+    try {
+      const cachedData = await chrome.storage.local.get([STORAGE_KEYS.UPDATE_CACHE]);
+      const cached = cachedData[STORAGE_KEYS.UPDATE_CACHE];
+      if (!force && cached && Date.now() - (cached.checkedAt || 0) < UPDATE_CACHE_TTL_MS) {
+        renderUpdateState(cached);
+        return;
+      }
+
+      if (force) {
+        btn.disabled = true;
+        btn.textContent = '檢查中…';
+        statusEl.textContent = `正在連線 GitHub 檢查版本（目前 v${CURRENT_VERSION}）…`;
+      }
+
+      const resp = await fetch(GITHUB_LATEST_API, {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (!resp.ok) {
+        if (force) {
+          statusEl.textContent =
+            resp.status === 404
+              ? `目前版本 v${CURRENT_VERSION}（GitHub 尚無正式 Release）`
+              : `檢查失敗 (HTTP ${resp.status})`;
+        }
+        return;
+      }
+
+      const rel = await resp.json();
+      const zipAsset = Array.isArray(rel.assets)
+        ? rel.assets.find((a) => a && /\.zip$/i.test(a.name || ''))
+        : null;
+      const info = {
+        tagName: rel.tag_name || '',
+        htmlUrl: rel.html_url || GITHUB_RELEASES_URL,
+        downloadUrl: zipAsset ? zipAsset.browser_download_url : rel.html_url || GITHUB_RELEASES_URL,
+        checkedAt: Date.now(),
+      };
+      await chrome.storage.local.set({ [STORAGE_KEYS.UPDATE_CACHE]: info });
+      renderUpdateState(info);
+    } catch {
+      if (force) {
+        statusEl.textContent = `目前 v${CURRENT_VERSION}（無法連線至 GitHub）`;
+      }
+    } finally {
+      if (force) {
+        btn.disabled = false;
+        btn.textContent = '檢查更新';
+      }
+    }
   }
 
   // ---------- Event Listeners ----------
@@ -361,6 +448,14 @@
     a.download = `yt-anti-repeat-report-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $('btnCheckUpdate').addEventListener('click', () => {
+    checkForUpdates(true);
+  });
+
+  $('btnOpenRelease').addEventListener('click', () => {
+    chrome.tabs.create({ url: latestReleaseUrl });
   });
 
   $('btnClearData').addEventListener('click', async () => {

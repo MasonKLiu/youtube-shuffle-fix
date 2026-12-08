@@ -8,8 +8,9 @@ Thumbs.db
 *.log
 npm-debug.log*
 
-# Exported diagnostic reports
+# Exported diagnostic reports & release packages
 yt-anti-repeat-report-*.json
+*.zip
 
 # Dependencies (none required, kept for safety)
 node_modules/

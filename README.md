@@ -2,6 +2,7 @@
 
 **語言 / Language**：**繁體中文** | [English](README.en.md)
 
+[![CI](https://github.com/MasonKLiu/youtube-shuffle-fix/actions/workflows/ci.yml/badge.svg)](https://github.com/MasonKLiu/youtube-shuffle-fix/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Manifest V3](https://img.shields.io/badge/Chrome%20%2F%20Edge-Manifest%20V3-blue.svg)](extension/manifest.json)
 [![Userscript](https://img.shields.io/badge/Tampermonkey-Userscript-orange.svg)](userscript/youtube-anti-repeat.user.js)
@@ -54,11 +55,7 @@
 
 不需安裝任何第三方套件，直接載入即可：
 
-1. 下載本專案：
-   ```bash
-   git clone https://github.com/MasonKLiu/youtube-shuffle-fix.git
-   ```
-   （或點擊 GitHub 頁面右上角 **Code → Download ZIP** 並解壓縮）
+1. 前往 [GitHub Releases](https://github.com/MasonKLiu/youtube-shuffle-fix/releases/latest) 下載最新 `youtube-shuffle-fix-extension-*.zip` 並解壓縮（或使用 `git clone https://github.com/MasonKLiu/youtube-shuffle-fix.git`）。
 2. 開啟瀏覽器擴充功能管理頁面：
    - **Chrome**：前往 `chrome://extensions/`
    - **Edge**：前往 `edge://extensions/`
@@ -86,6 +83,19 @@
 - **播放清單模式（`?list=...`）**：照常開啟播放清單即可。工具會自動收錄清單內所有歌曲（>100 首會自動背景捲動載入），並在每首歌快結束時自動接續下一首未播曲目；也可在面板中點 **「跳到下一首未播」**、**「重新真洗牌」** 或 **「完整載入大型清單並真洗牌」**。
 - **一般自動播放模式（Autoplay）**：正常觀看影片即可。當 YouTube 試圖自動跳轉至近期剛聽過的歌曲時，工具會自動攔截並切換至新鮮推薦曲目，同時在左下角顯示短暫通知。
 - **查看診斷統計**：開啟擴充功能彈出視窗（或 Userscript 浮動面板），即可查看**總播放次數、重複率、已偵測異常數、自動攔截修正數、最常重複歌曲排行**，並可點擊 **「匯出診斷報告」** 下載 JSON 檔案。
+
+### 版本偵測與自動更新
+
+- **瀏覽器擴充功能**：開啟彈出面板時每 6 小時自動向 GitHub Releases 檢查一次新版本，也可於「設定 → 檢查更新」手動觸發；若有新版將顯示更新提示橫幅並一鍵開啟下載頁面。
+- **Tampermonkey 腳本版**：已內建 `@updateURL` 與 `@downloadURL` 指向 GitHub 最新 Release，油猴會自動檢查更新；面板內亦提供「檢查 GitHub 新版本」按鈕。
+- **CLI 本機一鍵更新**（針對使用 `git clone` 的使用者）：
+  ```bash
+  # 僅檢查 GitHub 是否有新版本
+  npm run update:check
+
+  # 自動 git pull 並重新建置 Userscript
+  npm run update
+  ```
 
 ### 終端機診斷報告分析工具（CLI）
 
@@ -163,7 +173,8 @@ youtube-shuffle-fix/
 │   └── youtube-anti-repeat.user.js    # Tampermonkey / Violentmonkey 單檔腳本版
 ├── scripts/
 │   ├── build-userscript.mjs           # 從擴充功能核心一鍵建置 .user.js 的腳本
-│   └── analyze-report.mjs             # 終端機 JSON 診斷報告分析 CLI 工具
+│   ├── analyze-report.mjs             # 終端機 JSON 診斷報告分析 CLI 工具
+│   └── check-update.mjs               # GitHub 版本檢查與一鍵更新 CLI 工具
 └── tests/
     └── engine.test.mjs                # Node.js 內建單元測試
 ```

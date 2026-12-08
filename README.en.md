@@ -2,6 +2,7 @@
 
 **Language / 語言**: [繁體中文](README.md) | **English**
 
+[![CI](https://github.com/MasonKLiu/youtube-shuffle-fix/actions/workflows/ci.yml/badge.svg)](https://github.com/MasonKLiu/youtube-shuffle-fix/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Manifest V3](https://img.shields.io/badge/Chrome%20%2F%20Edge-Manifest%20V3-blue.svg)](extension/manifest.json)
 [![Userscript](https://img.shields.io/badge/Tampermonkey-Userscript-orange.svg)](userscript/youtube-anti-repeat.user.js)
@@ -55,11 +56,7 @@ Tracks playback history locally (stored only in browser local storage—no exter
 
 No third-party tools or npm install required:
 
-1. Clone or download this repository:
-   ```bash
-   git clone https://github.com/MasonKLiu/youtube-shuffle-fix.git
-   ```
-   (Or click **Code → Download ZIP** on GitHub and extract it.)
+1. Download the latest `youtube-shuffle-fix-extension-*.zip` from [GitHub Releases](https://github.com/MasonKLiu/youtube-shuffle-fix/releases/latest) and extract it (or run `git clone https://github.com/MasonKLiu/youtube-shuffle-fix.git`).
 2. Open your browser's Extensions page:
    - **Chrome**: `chrome://extensions/`
    - **Edge**: `edge://extensions/`
@@ -87,6 +84,19 @@ Bundles the exact same detection, large-playlist loader, and true-shuffle engine
 - **Playlist Mode (`?list=...`)**: Open any playlist as usual. The tool collects all playlist tracks (auto-scrolling for >100-song playlists) and seamlessly jumps to the next unplayed track as each song ends. Use the popup or floating panel anytime to **Skip to Next Unplayed**, **Reshuffle Deck**, or **Load Full Large Playlist**.
 - **Autoplay Mode**: Watch normally. Whenever YouTube tries to loop back into a recently played track, the guard reroutes to a fresh recommendation and displays a brief bottom-left toast notification.
 - **Diagnostics**: Open the dashboard to view **Total Plays**, **Repeat Rate**, **Detected Anomalies**, **Auto-Fixed Count**, and **Top Repeated Songs**, or click **Export Diagnostic Report** to save a JSON file.
+
+### GitHub Version Check & Updates
+
+- **Browser Extension**: Automatically checks GitHub Releases every 6 hours (with a manual **Check for Updates** button in Settings) and displays a one-click download banner whenever a newer version is released.
+- **Tampermonkey Userscript**: Includes `@updateURL` and `@downloadURL` pointing to the latest GitHub Release so Tampermonkey/Violentmonkey auto-updates natively, plus an in-panel version check button.
+- **CLI Self-Updater** (for `git clone` users):
+  ```bash
+  # Check latest GitHub Release vs local version
+  npm run update:check
+
+  # Pull latest commits (fast-forward) and rebuild the userscript
+  npm run update
+  ```
 
 ### Diagnostic Report CLI Analyzer
 
@@ -164,7 +174,8 @@ youtube-shuffle-fix/
 │   └── youtube-anti-repeat.user.js    # Bundled Tampermonkey / Violentmonkey userscript
 ├── scripts/
 │   ├── build-userscript.mjs           # Builds the .user.js from extension core
-│   └── analyze-report.mjs             # Terminal CLI analyzer for exported JSON diagnostic reports
+│   ├── analyze-report.mjs             # Terminal CLI analyzer for exported JSON diagnostic reports
+│   └── check-update.mjs               # GitHub version checker & self-updater CLI
 └── tests/
     └── engine.test.mjs                # Node.js built-in unit tests
 ```

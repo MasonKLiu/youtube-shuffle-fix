@@ -628,6 +628,33 @@
     };
   }
 
+  /**
+   * Compare two semantic version strings (e.g. "v1.2.0" vs "1.1.9").
+   * Returns 1 if a > b, -1 if a < b, 0 if equal.
+   * @param {string} a
+   * @param {string} b
+   * @returns {-1 | 0 | 1}
+   */
+  function compareVersions(a, b) {
+    const parse = (v) =>
+      String(v || '0.0.0')
+        .trim()
+        .replace(/^v/i, '')
+        .split('-')[0]
+        .split('.')
+        .map((n) => parseInt(n, 10) || 0);
+    const pa = parse(a);
+    const pb = parse(b);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let i = 0; i < len; i++) {
+      const na = pa[i] || 0;
+      const nb = pb[i] || 0;
+      if (na > nb) return 1;
+      if (na < nb) return -1;
+    }
+    return 0;
+  }
+
   return {
     DEFAULT_CONFIG,
     fisherYatesShuffle,
@@ -635,6 +662,7 @@
     extractPlaylistId,
     isInfiniteMixPlaylist,
     parsePlaylistTotalCount,
+    compareVersions,
     checkCooldown,
     detectAnomalies,
     TrueShuffleDeck,

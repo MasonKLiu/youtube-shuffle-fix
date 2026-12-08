@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { mergeReports, formatTerminalReport } from '../scripts/analyze-report.mjs';
+import { evaluateUpdate } from '../scripts/check-update.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -287,6 +288,8 @@ test('Tampermonkey userscript exists with valid metadata and bundled engine/load
   assert.match(src, /\/\/ ==UserScript==/);
   assert.match(src, /@match\s+https:\/\/www\.youtube\.com\/\*/);
   assert.match(src, /@match\s+https:\/\/music\.youtube\.com\/\*/);
+  assert.match(src, /@updateURL\s+https:\/\/github\.com\/MasonKLiu\/youtube-shuffle-fix\/releases\/latest\/download\/youtube-anti-repeat\.user\.js/);
+  assert.match(src, /@downloadURL\s+https:\/\/github\.com\/MasonKLiu\/youtube-shuffle-fix\/releases\/latest\/download\/youtube-anti-repeat\.user\.js/);
   assert.match(src, /class TrueShuffleDeck/);
   assert.match(src, /async function loadFullPlaylist/);
   assert.match(src, /function pickFreshAutoplayCandidate/);
@@ -337,4 +340,19 @@ test('CLI analyzer merges multi-day reports with deduplication and ranks top loo
   const enText = formatTerminalReport(merged, { lang: 'en' });
   assert.match(enText, /Top Repeating \/ Looping Tracks/);
   assert.match(enText, /Playlist Shuffle Stagnation/);
+});
+
+test('compareVersions and evaluateUpdate detect newer GitHub releases accurately', () => {
+  assert.equal(Engine.compareVersions('v1.0.0', '1.0.0'), 0);
+  assert.equal(Engine.compareVersions('v1.0.1', '1.0.0'), 1);
+  assert.equal(Engine.compareVersions('v1.2.0', 'v1.10.0'), -1);
+  assert.equal(Engine.compareVersions('2.0.0', 'v1.9.9'), 1);
+
+  const up = evaluateUpdate('1.0.0', 'v1.1.0');
+  assert.equal(up.updateAvailable, true);
+  assert.equal(up.localVersion, 'v1.0.0');
+  assert.equal(up.latestVersion, 'v1.1.0');
+
+  const same = evaluateUpdate('1.0.0', 'v1.0.0');
+  assert.equal(same.updateAvailable, false);
 });

@@ -74,6 +74,17 @@
     </div>
   </section>
 
+  <section id="updateBanner" class="card hidden">
+    <div class="card-head">
+      <h2 id="updateBannerTitle">發現新版本</h2>
+      <span id="updateVersionBadge" class="badge good"></span>
+    </div>
+    <div id="updateBannerDesc" class="list-item-meta"></div>
+    <div class="action-row">
+      <button id="btnOpenRelease" class="btn primary">前往 GitHub 下載更新</button>
+    </div>
+  </section>
+
   <nav class="tabs">
     <button class="tab active" data-tab="anomalies">偵測紀錄</button>
     <button class="tab" data-tab="history">播放歷史</button>
@@ -152,6 +163,13 @@
         <div class="setting-desc">設為 0 表示僅依首數判斷</div>
       </div>
       <input type="number" id="optCooldownMinutes" min="0" max="1440" class="num-input" />
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-title">版本與更新檢查</div>
+        <div id="versionStatusText" class="setting-desc">目前版本：v1.0.0</div>
+      </div>
+      <button id="btnCheckUpdate" class="btn secondary" style="flex: 0 0 auto; padding: 5px 10px;">檢查更新</button>
     </div>
     <div class="danger-row">
       <button id="btnClearData" class="btn danger">清除所有歷史與偵測紀錄</button>

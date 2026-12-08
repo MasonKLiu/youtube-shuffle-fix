@@ -5,6 +5,8 @@
 // @description  偵測 YouTube / YouTube Music 自動播放與亂數播放的反覆鬼打牆問題，支援大型清單（>100 首）自動捲動載入、無重複 Fisher-Yates 真洗牌與自動播放防重複導向。
 // @author       Liu Meng Tse
 // @homepageURL  https://github.com/MasonKLiu/youtube-shuffle-fix
+// @updateURL    https://github.com/MasonKLiu/youtube-shuffle-fix/releases/latest/download/youtube-anti-repeat.user.js
+// @downloadURL  https://github.com/MasonKLiu/youtube-shuffle-fix/releases/latest/download/youtube-anti-repeat.user.js
 // @license      MIT
 // @match        https://www.youtube.com/*
 // @match        https://music.youtube.com/*
@@ -749,6 +751,33 @@
     };
   }
 
+  /**
+   * Compare two semantic version strings (e.g. "v1.2.0" vs "1.1.9").
+   * Returns 1 if a > b, -1 if a < b, 0 if equal.
+   * @param {string} a
+   * @param {string} b
+   * @returns {-1 | 0 | 1}
+   */
+  function compareVersions(a, b) {
+    const parse = (v) =>
+      String(v || '0.0.0')
+        .trim()
+        .replace(/^v/i, '')
+        .split('-')[0]
+        .split('.')
+        .map((n) => parseInt(n, 10) || 0);
+    const pa = parse(a);
+    const pb = parse(b);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let i = 0; i < len; i++) {
+      const na = pa[i] || 0;
+      const nb = pb[i] || 0;
+      if (na > nb) return 1;
+      if (na < nb) return -1;
+    }
+    return 0;
+  }
+
   return {
     DEFAULT_CONFIG,
     fisherYatesShuffle,
@@ -756,6 +785,7 @@
     extractPlaylistId,
     isInfiniteMixPlaylist,
     parsePlaylistTotalCount,
+    compareVersions,
     checkCooldown,
     detectAnomalies,
     TrueShuffleDeck,
@@ -1738,6 +1768,29 @@
       a.download = 'yt-anti-repeat-report-' + new Date().toISOString().slice(0, 10) + '.json';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    makeBtn('檢查 GitHub 新版本 (目前 v1.0.0)', '#1f2937', async () => {
+      try {
+        const resp = await fetch('https://api.github.com/repos/MasonKLiu/youtube-shuffle-fix/releases/latest', {
+          headers: { Accept: 'application/vnd.github+json' },
+        });
+        if (!resp.ok) {
+          alert('檢查版本失敗 (HTTP ' + resp.status + ')');
+          return;
+        }
+        const rel = await resp.json();
+        const latest = rel.tag_name || '';
+        if (latest && Engine.compareVersions(latest, '1.0.0') > 0) {
+          if (confirm('發現新版本 ' + latest + '（目前 v1.0.0），是否開啟下載更新？')) {
+            window.open('https://github.com/MasonKLiu/youtube-shuffle-fix/releases/latest/download/youtube-anti-repeat.user.js', '_blank');
+          }
+        } else {
+          alert('目前已是最新版本 (v1.0.0)！');
+        }
+      } catch (err) {
+        alert('無法連線至 GitHub 檢查版本：' + err.message);
+      }
     });
 
     makeBtn('清除歷史與異常紀錄', '#7f1d1d', async () => {
